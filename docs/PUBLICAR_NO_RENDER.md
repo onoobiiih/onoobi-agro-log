@@ -58,7 +58,7 @@ você escolher um plano pago (se o Render pedir verificação antes, siga a tela
 Abra o link abaixo trocando `SEU-USUARIO` pelo seu usuário do GitHub:
 
 ```
-https://render.com/deploy?repo=https://github.com/SEU-USUARIO/onoobi-agro-log
+https://render.com/deploy?repo=https://github.com/onoobiiih/onoobi-agro-log
 ```
 
 (ou, no painel do Render: **New → Blueprint** → escolha o repositório).

@@ -37,9 +37,9 @@ Cooperativas, fazendas, transportadoras, indústrias e motoristas participam de 
 
 ## Publicar grátis (Render)
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/SEU-USUARIO/onoobi-agro-log)
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/onoobiiih/onoobi-agro-log)
 
-*(troque `SEU-USUARIO` no link pelo dono do repositório no GitHub)*
+
 
 O arquivo [`render.yaml`](render.yaml) cria o site e o banco no plano gratuito. Na criação, o Render pede `ADMIN_EMAIL` e `ADMIN_PASSWORD`; no primeiro início o servidor aplica as migrations, cria esse administrador e um **mundo base** com 10 agentes automatizados fictícios e fretes iniciais — sem contas de demonstração. Motoristas se cadastram pelo link e recebem saldo inicial em ONC e um **caminhão virtual cedido** para já aceitar fretes.
 
