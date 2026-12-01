@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import {
   PiBank, PiBarn, PiBell, PiBuildings, PiChartLineUp, PiCloudSun, PiFactory, PiGauge, PiGear, PiList, PiMoon, PiPackage,
   PiSignOut, PiSteeringWheel, PiStorefront, PiSun, PiTractor, PiTruck, PiWarehouse, PiShoppingCart, PiMapTrifold, PiDotsThreeOutline,
-  PiCompass, PiFileText, PiChatsCircle, PiRadio, PiSpeakerHigh, PiUserCircle,
+  PiCompass, PiFileText, PiChatsCircle, PiRadio, PiSpeakerHigh, PiUserCircle, PiQuestion, PiIdentificationBadge,
 } from 'react-icons/pi';
 import { DEMO, go, setToken, useApp, useRoute, type Org } from './lib';
 import { Logo } from './ui';
@@ -23,14 +23,19 @@ import { GpsPage } from './pages/gps';
 import { DocumentPage, DocumentsPage } from './pages/documents';
 import { CommsPage } from './pages/comms';
 import { AccountPage } from './pages/account';
+import { HelpPage } from './pages/help';
+import { CargoChip, CargoHome } from './pages/staff';
+import { CargoCelebration, Tutorial, VideoAd } from './overlays';
 import { radio, useRadio } from './radio';
 import { speak } from './voice';
 import { YARD_LINES } from './yard';
 
-interface NavItem { to: string; label: string; icon: ReactNode; section: string; show: (o: Org | null, isAdmin: boolean, isDriver: boolean) => boolean }
+interface NavItem { to: string; label: string; icon: ReactNode; section: string; show: (o: Org | null, isAdmin: boolean, isDriver: boolean, staff: boolean) => boolean }
 const is = (...types: string[]) => (o: Org | null) => !!o && types.includes(o.type);
 const NAV: NavItem[] = [
-  { to: '/', label: 'Painel geral', icon: <PiGauge />, section: 'Geral', show: () => true },
+  { to: '/', label: 'Painel geral', icon: <PiGauge />, section: 'Geral', show: (_o, _a, _d, st) => !st },
+  { to: '/', label: 'Meu painel', icon: <PiIdentificationBadge />, section: 'Geral', show: (_o, _a, _d, st) => st },
+  { to: '/geral', label: 'Painel geral', icon: <PiGauge />, section: 'Geral', show: (_o, _a, _d, st) => st },
   { to: '/fretes', label: 'Central de fretes', icon: <PiTruck />, section: 'Geral', show: () => true },
   { to: '/motorista', label: 'Painel do motorista', icon: <PiSteeringWheel />, section: 'Geral', show: (_o, _a, d) => d },
   { to: '/gps', label: 'GPS e copiloto', icon: <PiCompass />, section: 'Geral', show: (_o, _a, d) => d },
@@ -50,12 +55,13 @@ const NAV: NavItem[] = [
   { to: '/clima', label: 'Clima', icon: <PiCloudSun />, section: 'Finanças', show: is('fazenda', 'cooperativa') },
   { to: '/admin', label: 'Administração', icon: <PiGear />, section: 'Sistema', show: (_o, a) => a },
   { to: '/conta', label: 'Minha conta', icon: <PiUserCircle />, section: 'Sistema', show: () => true },
+  { to: '/ajuda', label: 'Como usar e ajuda', icon: <PiQuestion />, section: 'Sistema', show: () => true },
 ];
 
 function Router() {
   const { parts } = useRoute();
   const [a, b, c] = parts;
-  if (!a) return <DashboardPage />;
+  if (!a) return <CargoHome />;
   switch (a) {
     case 'fretes': return b === 'novo' ? <NewFreightPage /> : b ? <FreightDetailPage id={b} /> : <FreightsPage />;
     case 'motorista': return <DriverPage />;
@@ -78,6 +84,8 @@ function Router() {
     case 'documentos': return b ? <DocumentPage id={b} /> : <DocumentsPage />;
     case 'comunicacao': return <CommsPage />;
     case 'conta': return <AccountPage />;
+    case 'ajuda': return <HelpPage />;
+    case 'geral': return <DashboardPage />;
     default: return <DashboardPage />;
   }
 }
@@ -106,23 +114,26 @@ export function App() {
   useEffect(() => { radio.setUser(me?.id ?? null); if (me) radio.retune(); }, [me?.id]);
   if (!me) return <LoginPage />;
   const isDriver = me.vehicles.length > 0 || me.organizations.some((o) => o.role === 'motorista') || me.organizations.length === 0;
-  const items = NAV.filter((n) => n.show(org, me.is_admin, isDriver));
+  const painel = me.cargo?.painel ?? 'motorista';
+  const staff = !['motorista', 'administracao'].includes(painel);
+  const items = NAV.filter((n) => n.show(org, me.is_admin, isDriver, staff));
   const sections = [...new Set(items.map((i) => i.section))];
   const active = (to: string) => (to === '/' ? path === '/' : path.startsWith(to));
-  const bottom = (isDriver && (!org || org.role === 'motorista') ? ['/motorista', '/gps', '/fretes', '/comunicacao'] : org?.type === 'fazenda' ? ['/', '/fazenda', '/fretes', '/carteira']
+  const bottom = (staff ? ['/', '/comunicacao', '/documentos', '/ajuda'] : isDriver && (!org || org.role === 'motorista') ? ['/motorista', '/gps', '/fretes', '/comunicacao'] : org?.type === 'fazenda' ? ['/', '/fazenda', '/fretes', '/carteira']
     : org?.type === 'cooperativa' ? ['/', '/silos', '/fretes', '/carteira'] : org?.type === 'transportadora' ? ['/', '/transportadora', '/fretes', '/carteira']
-    : ['/', '/fretes', isDriver ? '/motorista' : '/mercado', '/carteira']).map((to) => NAV.find((n) => n.to === to)!).filter(Boolean);
+    : ['/', '/fretes', isDriver ? '/motorista' : '/mercado', '/carteira']).map((to) => items.find((n) => n.to === to) ?? NAV.find((n) => n.to === to)!).filter(Boolean);
   const logout = () => { setToken(null); setMe(null); go('/login'); };
 
   return (
     <div className="app">
       <aside className={`sidebar ${menu ? 'open' : ''}`} aria-label="Navegação principal">
         <div className="brand"><Logo /><div><b>ONOOBI AGRO LOG</b><small>COOPERATIVA DIGITAL</small></div></div>
+        {me.cargo && <div className="side-cargo"><span className="small">{me.name.split(' ')[0]}</span><CargoChip cargo={me.cargo} small /></div>}
         <nav className="nav">
           {sections.map((s) => (
             <div key={s}>
               <div className="nav-section">{s}</div>
-              {items.filter((i) => i.section === s).map((i) => <a key={i.to} href={`#${i.to}`} className={active(i.to) ? 'active' : ''}>{i.icon}{i.label}</a>)}
+              {items.filter((i) => i.section === s).map((i) => <a key={i.to + i.label} href={`#${i.to}`} className={active(i.to) ? 'active' : ''}>{i.icon}{i.label}</a>)}
             </div>
           ))}
         </nav>
@@ -138,6 +149,7 @@ export function App() {
           )}
           <div className="grow" />
           <Clock />
+          <a className="icon-btn" href="#/ajuda" aria-label="Como usar e ajuda" title="Como usar e ajuda"><PiQuestion /></a>
           <a className="icon-btn" href="#/notificacoes" aria-label={`Notificações (${unread} não lidas)`}><PiBell />{unread > 0 && <span className="dot">{unread > 99 ? '99+' : unread}</span>}</a>
           <button className="icon-btn" onClick={toggleTheme} aria-label="Alternar tema claro/escuro">{theme === 'dark' ? <PiSun /> : <PiMoon />}</button>
           <button className={`icon-btn ${DEMO ? '' : 'hide-mobile'}`} onClick={logout} aria-label="Sair" title={`Sair (${me.name})`}><PiSignOut /></button>
@@ -152,9 +164,12 @@ export function App() {
         <VoiceCaption />
         <RadioPill />
         <VoiceEvents />
+        <Tutorial />
+        <CargoCelebration />
+        <VideoAd />
       </div>
       <nav className="bottom-nav" aria-label="Navegação rápida">
-        {bottom.slice(0, 4).map((i) => <a key={i.to} href={`#${i.to}`} className={active(i.to) ? 'active' : ''}>{i.icon}<span>{i.label.split(' ')[0]}</span></a>)}
+        {bottom.slice(0, 4).map((i) => <a key={i.to} href={`#${i.to}`} className={active(i.to) ? 'active' : ''}>{i.icon}<span>{({ 'Meu painel': 'Painel', 'Como usar e ajuda': 'Ajuda' } as Record<string, string>)[i.label] ?? i.label.split(' ')[0]}</span></a>)}
         <a href="#" onClick={(e) => { e.preventDefault(); setMenu(true); }}><PiDotsThreeOutline /><span>Mais</span></a>
       </nav>
     </div>

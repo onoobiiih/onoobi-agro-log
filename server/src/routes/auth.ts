@@ -4,6 +4,7 @@ import { sql, num, type Db } from '../db';
 import { AppError, badRequest, forbidden, unauthorized } from '../errors';
 import { rateLimit, v, type Router } from '../http';
 import { setting } from '../settings';
+import { meCargo } from './staff';
 
 export async function mePayload(userId: string) {
   const [u] = await sql`
@@ -21,7 +22,7 @@ export async function mePayload(userId: string) {
       FROM vehicles v
      WHERE v.status <> 'vendido' AND (v.owner_user_id = ${userId} OR v.assigned_driver_id = ${userId}
         OR (v.assigned_driver_id IS NULL AND v.owner_org_id IN (SELECT org_id FROM memberships WHERE user_id = ${userId} AND role = 'motorista')))`;
-  return { ...u, balance_cents: num(u.balance_cents), organizations: orgs, vehicles };
+  return { ...u, balance_cents: num(u.balance_cents), organizations: orgs, vehicles, ...(await meCargo(userId)) };
 }
 
 /** Caminhão virtual cedido a quem se cadastra (sem ele o motorista novo não consegue aceitar fretes). */

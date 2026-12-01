@@ -152,7 +152,10 @@ export function wsSend(msg: unknown) {
 // Contexto global
 // ---------------------------------------------------------------------------
 export interface Org { id: string; name: string; type: string; role: string; city?: string; uf?: string; is_npc?: boolean; is_demo?: boolean; parent_id?: string }
-export interface Me { id: string; name: string; email: string; is_admin: boolean; is_demo: boolean; balance_cents: number; wallet_id: string; organizations: Org[]; vehicles: any[] }
+export interface Cargo { code: string; name: string; nivel: number; painel: 'motorista' | 'patio' | 'despacho' | 'moderacao' | 'gerencia' | 'administracao'; cor: string; insignia: string; descricao?: string | null }
+export interface Me { id: string; name: string; email: string; is_admin: boolean; is_demo: boolean; balance_cents: number; wallet_id: string; organizations: Org[]; vehicles: any[];
+  cargo?: Cargo; caps?: string[]; tutorial_done?: boolean; radio_beep?: any; cargo_news?: (Cargo & { id: number; promovido: boolean }) | null }
+export const can = (me: Me | null | undefined, cap: string) => !!me && (me.is_admin || (me.caps ?? []).includes(cap));
 interface Toast { id: number; text: string; kind: 'ok' | 'erro' }
 interface AppCtx {
   me: Me | null; setMe: (m: Me | null) => void; reloadMe: () => Promise<void>;
@@ -216,10 +219,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     dispatchEvent(new CustomEvent('onoobi:msg', { detail: msg }));
     if (msg.type === 'notification') {
       setUnread((u) => u + 1);
-      toast(msg.notification.title, msg.notification.severity === 'critico' ? 'erro' : 'ok');
+      // a mudança de cargo já aparece em tela cheia (com voz); não repete em aviso pequeno
+      if (msg.notification.kind !== 'cargo') toast(msg.notification.title, msg.notification.severity === 'critico' ? 'erro' : 'ok');
       showSystemNotification(msg.notification.title, msg.notification.body);
     }
     if (msg.type === 'tick' && msg.sim_now) setClock((c) => (c ? { ...c, sim_now: msg.sim_now } : c));
+    // Cargo mudou: recarrega o perfil e reconecta (para receber os canais do novo cargo)
+    if (msg.type === 'cargo' || msg.type === 'cargo_atualizado') { reloadMe(); setTimeout(() => wsRef.current?.close(), 300); }
     if (msg.type === 'clock') setClock(msg.clock);
   };
   useEffect(() => {

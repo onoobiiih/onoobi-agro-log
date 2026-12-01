@@ -44,6 +44,8 @@ export async function issueDocument(db: Db, o: IssueOpts): Promise<{ id: string;
             COALESCE(${o.simAt ?? null}::timestamptz, sim_now()))
     ON CONFLICT (dedupe_key) DO NOTHING RETURNING id`;
   if (!row) { const [again] = await db`SELECT id FROM documents WHERE dedupe_key = ${o.dedupe}`; return { id: again.id, created: false }; }
+  // Administração e gerência acompanham os documentos de todos (lista atualiza sozinha)
+  staffDocsPing();
   return { id: row.id, created: true };
 }
 
@@ -320,6 +322,12 @@ export function docSummary(d: any) {
     issuer: d.body?.issuer ?? null, signatures_total: slots.length, signatures_done: slots.filter((s) => d.signatures?.[s.key]).length,
     needs_my_signature: false };
 }
+let pingTimer: ReturnType<typeof setTimeout> | null = null;
+function staffDocsPing() {
+  if (pingTimer) return;
+  pingTimer = setTimeout(() => { pingTimer = null; publish('staff', { type: 'docs_admin' }); }, 1500);
+}
+
 export function notifyDocs(userId: string, loadId: string | null, count: number) {
   publish(`user:${userId}`, { type: 'documents', load_id: loadId, count });
 }

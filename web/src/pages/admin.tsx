@@ -2,9 +2,12 @@ import { useEffect, useState } from 'react';
 import { PiGear, PiPause, PiPlay } from 'react-icons/pi';
 import { api, fmt, go, label, useAction, useApi, useApp } from '../lib';
 import { Alert, Badge, Card, Empty, Field, Loading, Modal, Tabs } from '../ui';
+import { AdminCargos, AdminContato, AdminVideo, CargoSelect } from './admin2';
+import { StaffDocuments } from './staff';
 
-const TABS: [string, string][] = [['geral', 'Visão geral'], ['usuarios', 'Usuários'], ['organizacoes', 'Organizações'], ['cadastros', 'Cadastros'],
-  ['parametros', 'Economia e parâmetros'], ['fretes', 'Monitor de fretes'], ['cotacoes', 'Cotações'], ['integracoes', 'Integrações'], ['comunicacao', 'Moderação'], ['auditoria', 'Auditoria']];
+const TABS: [string, string][] = [['geral', 'Visão geral'], ['usuarios', 'Usuários'], ['cargos', 'Cargos'], ['documentos', 'Documentos'], ['video', 'Vídeo-anúncio'],
+  ['organizacoes', 'Organizações'], ['cadastros', 'Cadastros'], ['parametros', 'Economia e parâmetros'], ['fretes', 'Monitor de fretes'], ['cotacoes', 'Cotações'],
+  ['integracoes', 'Integrações'], ['comunicacao', 'Moderação'], ['contato', 'Contato e ajuda'], ['auditoria', 'Auditoria']];
 
 function Overview() {
   const { clock } = useApp();
@@ -54,13 +57,18 @@ function Overview() {
 
 function Users() {
   const { data, reload } = useApi<any[]>('/api/admin/users');
+  const { data: cargos } = useApi<any[]>('/api/cargos');
+  const [q, setQ] = useState('');
   const { run, busy } = useAction();
   const [nu, setNu] = useState<any>(null);
   if (!data) return <Loading />;
   return (
-    <Card title={`Usuários (${data.length})`} actions={<button className="btn sm" onClick={() => setNu({ name: '', email: '', password: '', is_admin: false })}>Novo usuário</button>}>
-      <div className="table-wrap"><table className="table"><thead><tr><th>Nome</th><th>E-mail</th><th>Organizações</th><th className="right">Saldo</th><th>Situação</th><th /></tr></thead>
-        <tbody>{data.map((u) => <tr key={u.id}><td>{u.name} {u.is_admin && <Badge tone="gold">admin</Badge>}{u.is_demo && <Badge>demo</Badge>}</td><td className="small">{u.email}</td>
+    <Card title={`Usuários (${data.length})`} actions={<div className="row"><input className="input" style={{ maxWidth: 180 }} placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />
+      <button className="btn sm" onClick={() => setNu({ name: '', email: '', password: '', is_admin: false })}>Novo usuário</button></div>}>
+      <p className="small muted" style={{ marginTop: 0 }}>Troque o <b>cargo</b> na coluna Cargo: a pessoa recebe na hora o aviso “Parabéns, você foi promovido(a)…” e passa a ver o painel do novo cargo.</p>
+      <div className="table-wrap"><table className="table"><thead><tr><th>Nome</th><th>Cargo</th><th>E-mail</th><th>Organizações</th><th className="right">Saldo</th><th>Situação</th><th /></tr></thead>
+        <tbody>{data.filter((u) => !q || `${u.name} ${u.email}`.toLowerCase().includes(q.toLowerCase())).map((u) => <tr key={u.id}><td>{u.name} {u.is_demo && <Badge>demo</Badge>}</td>
+          <td style={{ minWidth: 170 }}>{cargos ? <CargoSelect user={u} cargos={cargos} onDone={reload} /> : '…'}</td><td className="small">{u.email}</td>
           <td className="small">{u.orgs.map((o: any) => `${o.org} (${o.role})`).join(', ') || '—'}</td><td className="right">{fmt.onc(u.balance_cents)}</td><td><Badge k={u.status === 'ativo' ? 'disponivel' : 'cancelado'}>{u.status}</Badge></td>
           <td><select className="input" value="" disabled={busy} onChange={async (e) => { const st = e.target.value; if (st && await run(() => api(`/api/admin/users/${u.id}`, { method: 'PUT', body: { status: st } }), `Usuário ${st}`)) reload(); }}>
             <option value="">Alterar…</option><option value="ativo">Ativar</option><option value="suspenso">Suspender</option><option value="bloqueado">Bloquear</option></select></td></tr>)}</tbody></table></div>
@@ -273,11 +281,15 @@ export function AdminPage({ tab, sub }: { tab?: string; sub?: string }) {
       {t === 'integracoes' && <Integrations />}
       {t === 'auditoria' && <Audit />}
       {t === 'comunicacao' && <Moderation />}
+      {t === 'cargos' && <AdminCargos />}
+      {t === 'documentos' && <StaffDocuments />}
+      {t === 'video' && <AdminVideo />}
+      {t === 'contato' && <AdminContato />}
     </div>
   );
 }
 
-function Moderation() {
+export function Moderation() {
   const { data, reload } = useApi<any[]>('/api/admin/chat/reports');
   const { run, busy } = useAction();
   if (!data) return <Loading />;

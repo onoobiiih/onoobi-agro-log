@@ -216,11 +216,41 @@ Ingestão de telemetria: `POST /api/connect/ingest` com cabeçalhos `x-onoobi-de
 | POST | `/api/chat/messages/:id/report` | usuário |
 | POST | `/api/chat/block/:userId` | usuário |
 | DELETE | `/api/chat/block/:userId` | usuário |
-| GET | `/api/admin/chat/reports` | admin |
-| POST | `/api/admin/chat/reports/:id/resolve` | admin |
-| POST | `/api/admin/users/:id/mute` | admin |
+| GET | `/api/admin/chat/reports` | usuário |
+| POST | `/api/admin/chat/reports/:id/resolve` | usuário |
+| POST | `/api/admin/users/:id/mute` | usuário |
 | GET | `/api/radio` | usuário |
 | PUT | `/api/me/radio` | usuário |
 | GET | `/api/radio/:ch/recent` | usuário |
 | GET | `/api/radio/clip/:id` | usuário |
+| GET | `/api/me/radio/beep` | usuário |
+| PUT | `/api/me/radio/beep` | usuário |
+| GET | `/api/radio/beep/:userId` | usuário |
+| GET | `/api/radio/beep-fetch` | usuário |
 | POST | `/api/radio/:ch/transmit` | usuário |
+
+
+## Cargos, painéis, documentos de todos, vídeo-anúncio e ajuda (v0.3)
+
+| Método | Rota | Acesso |
+|---|---|---|
+| GET | `/api/cargos` | usuário |
+| POST | `/api/admin/cargos` | admin |
+| PUT | `/api/admin/cargos/:code` | admin |
+| DELETE | `/api/admin/cargos/:code` | admin |
+| PUT | `/api/admin/users/:id/cargo` | admin |
+| POST | `/api/me/cargo-news/:id/seen` | usuário |
+| POST | `/api/me/tutorial` | usuário |
+| GET | `/api/staff/yard` | usuário |
+| GET | `/api/staff/loads` | usuário |
+| GET | `/api/staff/team` | usuário |
+| GET | `/api/staff/documents` | usuário |
+| GET | `/api/admin/announcements` | admin |
+| POST | `/api/admin/announcements` | admin |
+| POST | `/api/admin/announcements/:id/repeat` | admin |
+| POST | `/api/admin/announcements/:id/end` | admin |
+| GET | `/api/announcements/pending` | usuário |
+| POST | `/api/announcements/:id/seen` | usuário |
+| POST | `/api/help/ask` | usuário |
+| GET | `/api/help/count` | pública |
+| GET | `/api/staff/can` | usuário |

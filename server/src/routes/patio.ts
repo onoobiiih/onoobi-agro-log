@@ -1,5 +1,6 @@
 // Pátio (filas), GPS do app, copiloto e documentos virtuais.
 import { sigSlots } from '../../../shared/documents';
+import { caps } from '../auth';
 import { sql } from '../db';
 import { badRequest, conflict, forbidden, notFound } from '../errors';
 import { Router, v } from '../http';
@@ -163,7 +164,7 @@ export function registerPatio(r: Router) {
     const [d] = await sql`SELECT d.*, l.code AS load_code, l.driver_user_id FROM documents d LEFT JOIN freight_loads l ON l.id = d.load_id WHERE d.id = ${id}`;
     if (!d) throw notFound('Documento não encontrado');
     const uid = ctx.user!.id;
-    if (!ctx.user!.is_admin && !(d.viewer_users ?? []).includes(uid) && d.owner_user_id !== uid) {
+    if (!caps(ctx.user).includes('documentos') && !(d.viewer_users ?? []).includes(uid) && d.owner_user_id !== uid && d.driver_user_id !== uid) {
       const orgs = [...(d.viewer_orgs ?? []), d.owner_org_id].filter(Boolean);
       const [m] = orgs.length ? await sql`SELECT 1 FROM memberships WHERE user_id = ${uid} AND org_id IN ${sql(orgs)}` : [];
       if (!m) throw forbidden();

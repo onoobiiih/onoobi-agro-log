@@ -10,7 +10,7 @@
     "migrate": "bun src/migrate.ts",
     "seed:demo": "bun src/seed-demo.ts",
     "create-admin": "bun src/create-admin.ts",
-    "test": "bun test",
+    "test": "bun test --isolate",
     "test:engine": "bun test test/engine.test.ts",
     "typecheck": "tsc --noEmit -p ."
   },

@@ -1,11 +1,13 @@
 // Comunicação entre jogadores pelo app (independente do servidor do jogo em que cada um está):
 // chat por canais (geral, estado, empresa, carga, conversa privada) e rádio PX (canais 1–40, aperte para falar).
+import { caps, requireCap } from '../auth';
 import { sql } from '../db';
 import { AppError, badRequest, forbidden, notFound } from '../errors';
 import { rateLimit, Router, v } from '../http';
 import { notify } from '../notify';
 import { publish, radioListeners } from '../realtime';
 import { allSettings } from '../settings';
+import { safeFetchBytes } from '../services/safefetch';
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
@@ -154,7 +156,7 @@ export function registerComms(r: Router) {
     const id = v.int(Number(ctx.params.id), 'mensagem', 1);
     const [m] = await sql`SELECT channel, user_id FROM chat_messages WHERE id = ${id}`;
     if (!m) throw notFound();
-    if (m.user_id !== ctx.user!.id && !ctx.user!.is_admin) throw forbidden('Só o autor ou a moderação podem apagar');
+    if (m.user_id !== ctx.user!.id && !caps(ctx.user).includes('moderar')) throw forbidden('Só o autor ou a moderação podem apagar');
     await sql`UPDATE chat_messages SET deleted_at = now(), deleted_by = ${ctx.user!.id} WHERE id = ${id}`;
     const acc = await channelAccess({ id: m.user_id, is_admin: true }, m.channel).catch(() => null);
     for (const t of acc?.topics ?? []) publish(t, { type: 'chat_deleted', channel: m.channel, id });
@@ -186,16 +188,21 @@ export function registerComms(r: Router) {
   });
 
   // Moderação
-  r.get('/api/admin/chat/reports', 'admin', async () => sql`
+  r.get('/api/admin/chat/reports', 'user', async (ctx) => { requireCap(ctx.user, 'moderar'); return sql`
     SELECT r.id, r.reason, r.created_at, r.resolved_at, m.id AS message_id, m.channel, m.body, m.deleted_at, u.name AS author, u.id AS author_id, ru.name AS reporter
       FROM chat_reports r JOIN chat_messages m ON m.id = r.message_id JOIN users u ON u.id = m.user_id JOIN users ru ON ru.id = r.reporter
-     ORDER BY r.resolved_at NULLS FIRST, r.created_at DESC LIMIT 200`);
-  r.post('/api/admin/chat/reports/:id/resolve', 'admin', async (ctx) => {
+     ORDER BY r.resolved_at NULLS FIRST, r.created_at DESC LIMIT 200`; });
+  r.post('/api/admin/chat/reports/:id/resolve', 'user', async (ctx) => {
+    requireCap(ctx.user, 'moderar');
     await sql`UPDATE chat_reports SET resolved_at = now() WHERE id = ${v.int(Number(ctx.params.id), 'denúncia', 1)}`;
     return { ok: true };
   });
-  r.post('/api/admin/users/:id/mute', 'admin', async (ctx) => {
+  r.post('/api/admin/users/:id/mute', 'user', async (ctx) => {
+    requireCap(ctx.user, 'moderar');
     const id = v.uuid(ctx.params.id, 'usuário');
+    const [target] = await sql`SELECT is_admin FROM users WHERE id = ${id}`;
+    if (!target) throw notFound('Usuário não encontrado');
+    if (target.is_admin && !ctx.user!.is_admin) throw forbidden('A moderação não pode silenciar um administrador');
     const b = await ctx.body();
     const minutes = v.int(b.minutes ?? 60, 'minutos', 0, 60 * 24 * 365);
     await sql`UPDATE users SET muted_until = ${minutes ? new Date(Date.now() + minutes * 60_000).toISOString() : null}::timestamptz WHERE id = ${id}`;
@@ -227,7 +234,7 @@ export function registerComms(r: Router) {
 
   r.get('/api/radio/:ch/recent', 'user', async (ctx) => {
     const ch = v.int(Number(ctx.params.ch), 'canal', 1, 40);
-    return sql`SELECT t.id, t.user_id, COALESCE(t.callsign, u.name) AS who, u.name, t.mime, t.duration_ms, t.created_at
+    return sql`SELECT t.id, t.user_id, COALESCE(t.callsign, u.name) AS who, u.name, t.mime, t.duration_ms, t.created_at, t.beep
                  FROM radio_transmissions t JOIN users u ON u.id = t.user_id
                 WHERE t.channel = ${ch} AND t.user_id NOT IN (SELECT blocked_id FROM user_blocks WHERE user_id = ${ctx.user!.id})
                 ORDER BY t.id DESC LIMIT 15`;
@@ -235,9 +242,69 @@ export function registerComms(r: Router) {
 
   r.get('/api/radio/clip/:id', 'user', async (ctx) => {
     const id = v.int(Number(ctx.params.id), 'transmissão', 1);
-    const [t] = await sql`SELECT mime, encode(audio, 'base64') AS b64, duration_ms FROM radio_transmissions WHERE id = ${id}`;
+    const [t] = await sql`SELECT mime, encode(audio, 'base64') AS b64, duration_ms, user_id, beep FROM radio_transmissions WHERE id = ${id}`;
     if (!t) throw notFound('Transmissão expirada');
-    return { mime: t.mime, audio_b64: t.b64.replace(/\n/g, ''), duration_ms: t.duration_ms };
+    return { mime: t.mime, audio_b64: t.b64.replace(/\n/g, ''), duration_ms: t.duration_ms, user_id: t.user_id, beep: t.beep };
+  });
+
+  // ---- bipe (roger beep) de cada pessoa: pronto, arquivo do aparelho ou link da internet
+  r.get('/api/me/radio/beep', 'user', async (ctx) => {
+    const s = await allSettings();
+    const [u] = await sql`SELECT radio_beep FROM users WHERE id = ${ctx.user!.id}`;
+    const [c] = await sql`SELECT duration_ms, source, updated_at FROM user_beeps WHERE user_id = ${ctx.user!.id}`;
+    return { beep: u.radio_beep, custom: c ?? null, presets: BEEP_PRESETS, max_s: Number(s.comunicacao?.bipe_max_s ?? 3) };
+  });
+
+  r.put('/api/me/radio/beep', 'user', async (ctx) => {
+    const s = await allSettings();
+    const b = await ctx.body();
+    const uid = ctx.user!.id;
+    if (b.tipo === 'preset') {
+      const preset = v.oneOf(b.preset, 'bipe', BEEP_PRESETS);
+      await sql`UPDATE users SET radio_beep = ${{ tipo: 'preset', preset }}::jsonb WHERE id = ${uid}`;
+      return { ok: true, beep: { tipo: 'preset', preset } };
+    }
+    if (b.tipo !== 'arquivo') throw badRequest('Tipo de bipe inválido');
+    if (b.audio_b64 == null) {
+      const [c] = await sql`SELECT updated_at FROM user_beeps WHERE user_id = ${uid}`;
+      if (!c) throw badRequest('Você ainda não enviou um bipe seu');
+      const beep = { tipo: 'arquivo', v: new Date(c.updated_at).getTime() };
+      await sql`UPDATE users SET radio_beep = ${beep}::jsonb WHERE id = ${uid}`;
+      return { ok: true, beep };
+    }
+    const b64 = v.str(b.audio_b64, 'áudio', 40, 330_000);
+    if (!/^[A-Za-z0-9+/=]+$/.test(b64)) throw badRequest('Áudio inválido');
+    const bytes = Buffer.from(b64, 'base64');
+    const maxMs = Number(s.comunicacao?.bipe_max_s ?? 3) * 1000;
+    const wav = wavInfo(bytes);
+    if (!wav) throw badRequest('O bipe precisa chegar em WAV (o app converte sozinho)');
+    if (bytes.length > 240_000) throw badRequest('Bipe grande demais');
+    if (wav.ms > maxMs + 150 || wav.ms < 50) throw badRequest(`O bipe deve ter até ${maxMs / 1000} segundos`);
+    const source = v.optStr(b.source, 'origem', 500);
+    const [row] = await sql`
+      INSERT INTO user_beeps (user_id, mime, duration_ms, audio, source) VALUES (${uid}, 'audio/wav', ${Math.round(wav.ms)}, ${bytes}, ${source})
+      ON CONFLICT (user_id) DO UPDATE SET mime = 'audio/wav', duration_ms = EXCLUDED.duration_ms, audio = EXCLUDED.audio, source = EXCLUDED.source, updated_at = now()
+      RETURNING updated_at`;
+    const beep = { tipo: 'arquivo', v: new Date(row.updated_at).getTime() };
+    await sql`UPDATE users SET radio_beep = ${beep}::jsonb WHERE id = ${uid}`;
+    return { ok: true, beep, duration_ms: Math.round(wav.ms) };
+  });
+
+  r.get('/api/radio/beep/:userId', 'user', async (ctx) => {
+    const [c] = await sql`SELECT mime, duration_ms, updated_at, encode(audio, 'base64') AS b64 FROM user_beeps WHERE user_id = ${v.uuid(ctx.params.userId, 'usuário')}`;
+    if (!c) throw notFound('Bipe não encontrado');
+    return { mime: c.mime, duration_ms: c.duration_ms, v: new Date(c.updated_at).getTime(), audio_b64: c.b64.replace(/\n/g, '') };
+  });
+
+  // Baixa um áudio de um link (o navegador não consegue por causa do CORS); o app corta e converte para WAV.
+  r.get('/api/radio/beep-fetch', 'user', async (ctx) => {
+    const s = await allSettings();
+    rateLimit(`beepfetch:${ctx.user!.id}`, 10, 60_000);
+    const url = v.str(ctx.query.get('url'), 'link', 10, 1000);
+    const maxKb = Number(s.comunicacao?.bipe_link_max_kb ?? 2048);
+    const { bytes, mime } = await safeFetchBytes(url, { maxBytes: maxKb * 1024, timeoutMs: 8000,
+      accept: (ct) => ct.startsWith('audio/') || ['video/mp4', 'video/webm', 'video/ogg', 'application/octet-stream', 'binary/octet-stream', 'application/ogg'].includes(ct) });
+    return { mime, audio_b64: Buffer.from(bytes).toString('base64') };
   });
 
   r.post('/api/radio/:ch/transmit', 'user', async (ctx) => {
@@ -255,13 +322,30 @@ export function registerComms(r: Router) {
     if (!/^[A-Za-z0-9+/=]+$/.test(b64)) throw badRequest('Áudio inválido');
     const bytes = Buffer.from(b64, 'base64');
     if (bytes.length > 400_000) throw badRequest('Transmissão grande demais');
-    const [u] = await sql`SELECT name, radio_callsign FROM users WHERE id = ${ctx.user!.id}`;
-    const [t] = await sql`INSERT INTO radio_transmissions (channel, user_id, callsign, mime, duration_ms, audio) VALUES (${ch}, ${ctx.user!.id}, ${u.radio_callsign}, ${mime}, ${dur}, ${bytes})
+    const [u] = await sql`SELECT name, radio_callsign, radio_beep FROM users WHERE id = ${ctx.user!.id}`;
+    const beep = u.radio_beep ?? { tipo: 'preset', preset: 'classico' };
+    const [t] = await sql`INSERT INTO radio_transmissions (channel, user_id, callsign, mime, duration_ms, audio, beep) VALUES (${ch}, ${ctx.user!.id}, ${u.radio_callsign}, ${mime}, ${dur}, ${bytes}, ${beep}::jsonb)
                           RETURNING id, created_at`;
     publish(`radio:${ch}`, { type: 'radio', channel: ch, id: t.id, user_id: ctx.user!.id, who: u.radio_callsign ?? u.name, name: u.name, mime, duration_ms: dur,
-                             audio_b64: b64, created_at: t.created_at });
+                             audio_b64: b64, created_at: t.created_at, beep });
     return { ok: true, id: t.id, listeners: radioListeners(ch) };
   });
+}
+
+export const BEEP_PRESETS = ['classico', 'duplo', 'subida', 'descida', 'grave', 'trinado', 'morse_k', 'chirp', 'sem'] as const;
+
+/** Lê o cabeçalho de um WAV (PCM) e devolve a duração. */
+export function wavInfo(b: Buffer): { ms: number; channels: number; rate: number } | null {
+  if (b.length < 44 || b.toString('ascii', 0, 4) !== 'RIFF' || b.toString('ascii', 8, 12) !== 'WAVE') return null;
+  let off = 12, byteRate = 0, channels = 0, rate = 0, dataLen = -1;
+  while (off + 8 <= b.length) {
+    const id = b.toString('ascii', off, off + 4), size = b.readUInt32LE(off + 4);
+    if (id === 'fmt ' && off + 24 <= b.length) { channels = b.readUInt16LE(off + 10); rate = b.readUInt32LE(off + 12); byteRate = b.readUInt32LE(off + 16); }
+    if (id === 'data') { dataLen = Math.min(size, b.length - off - 8); break; }
+    off += 8 + size + (size % 2);
+  }
+  if (!byteRate || dataLen < 0) return null;
+  return { ms: (dataLen / byteRate) * 1000, channels, rate };
 }
 
 export async function cleanupRadio() {

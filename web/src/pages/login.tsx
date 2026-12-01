@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ContactButtons, type Contato } from './help';
 import { api, DEMO, go, setToken, useAction, useApp } from '../lib';
 import { Alert, Field, Logo } from '../ui';
 
@@ -13,7 +14,7 @@ export function LoginPage() {
   const [mode, setMode] = useState<'login' | 'cadastro'>('login');
   const [f, setF] = useState({ name: '', email: '', password: '' });
   // Servidor real: só mostra o cadastro se estiver aberto e só mostra contas demo se existirem.
-  const [info, setInfo] = useState<{ cadastro_aberto: boolean; contas_demo: boolean; caminhao_inicial: boolean } | null>(null);
+  const [info, setInfo] = useState<{ cadastro_aberto: boolean; contas_demo: boolean; caminhao_inicial: boolean; contato?: Contato } | null>(null);
   useEffect(() => { if (!DEMO) api('/api/public-info').then(setInfo).catch(() => setInfo(null)); }, []);
   const submit = async (e?: React.FormEvent, override?: { email: string; password: string }) => {
     e?.preventDefault();
@@ -30,6 +31,9 @@ export function LoginPage() {
       {mode === 'cadastro' && <p className="muted small" style={{ margin: 0 }}>Você recebe um saldo inicial em ONC (moeda virtual do jogo){info?.caminhao_inicial ? ' e um caminhão virtual cedido para começar a puxar fretes' : ''}. Cooperativas, fazendas e transportadoras são cadastradas pelo administrador.</p>}
       {(info?.cadastro_aberto || mode === 'cadastro') && <button type="button" className="btn ghost" onClick={() => setMode(mode === 'login' ? 'cadastro' : 'login')}>{mode === 'login' ? 'Sou motorista e quero me cadastrar' : 'Já tenho conta'}</button>}
       {info && !info.cadastro_aberto && <p className="muted small" style={{ margin: 0, textAlign: 'center' }}>Cadastro por convite: peça seu acesso ao administrador.</p>}
+      {info?.contato && (info.contato.whatsapp_link || info.contato.instagram_link) && (
+        <div className="login-help"><span className="small muted">Precisa de ajuda?</span><ContactButtons c={info.contato} compact /></div>
+      )}
     </form>
   );
   return (

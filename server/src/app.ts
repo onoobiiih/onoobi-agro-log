@@ -10,6 +10,7 @@ import { radioTune, setServer } from './realtime';
 import { registerAdmin } from './routes/admin';
 import { registerAuth } from './routes/auth';
 import { registerComms } from './routes/comms';
+import { publicContact, registerStaff } from './routes/staff';
 import { registerFarms } from './routes/farms';
 import { registerFinance } from './routes/finance';
 import { setting } from './settings';
@@ -30,7 +31,7 @@ export function buildRouter() {
   r.get('/api/public-info', 'public', async () => {
     const cfg = await setting('cadastro');
     const [demo] = await sql`SELECT 1 FROM users WHERE is_demo AND status = 'ativo' LIMIT 1`;
-    return { cadastro_aberto: !!cfg?.auto_cadastro_motorista, contas_demo: !!demo, caminhao_inicial: !!cfg?.caminhao_inicial?.config };
+    return { cadastro_aberto: !!cfg?.auto_cadastro_motorista, contas_demo: !!demo, caminhao_inicial: !!cfg?.caminhao_inicial?.config, contato: await publicContact() };
   });
   registerAuth(r);
   registerAdmin(r);
@@ -43,6 +44,7 @@ export function buildRouter() {
   registerTelemetry(r);
   registerPatio(r);
   registerComms(r);
+  registerStaff(r);
   return r;
 }
 
@@ -100,7 +102,8 @@ export function startServer(port = config.port): Server {
         const user = await authenticate(url.searchParams.get('token'));
         if (!user) return new Response('Não autenticado', { status: 401 });
         const orgs = await userOrgIds(user.id);
-        const topics = ['public', `user:${user.id}`, ...orgs.map((o) => `org:${o}`), ...(user.is_admin ? ['admin'] : [])];
+        const topics = ['public', `user:${user.id}`, ...orgs.map((o) => `org:${o}`), ...(user.is_admin ? ['admin'] : []),
+                        ...(user.is_admin || (user.painel && user.painel !== 'motorista') ? ['staff'] : [])];
         if (srv.upgrade(req, { data: { userId: user.id, topics } })) return undefined;
         return new Response('Falha no WebSocket', { status: 400 });
       }

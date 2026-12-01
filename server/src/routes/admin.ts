@@ -179,7 +179,7 @@ export function registerAdmin(r: Router) {
 
   // ---- usuários ----
   r.get('/api/admin/users', 'admin', () => sql`
-    SELECT u.id, u.email, u.name, u.is_admin, u.status, u.is_demo, u.created_at, u.last_login_at,
+    SELECT u.id, u.email, u.name, u.is_admin, u.status, u.is_demo, u.created_at, u.last_login_at, u.cargo,
            a.balance_cents::float8 AS balance_cents,
            COALESCE((SELECT jsonb_agg(jsonb_build_object('org_id', o.id, 'org', o.name, 'type', o.type, 'role', m.role, 'commission_pct', m.commission_pct))
                        FROM memberships m JOIN organizations o ON o.id = m.org_id WHERE m.user_id = u.id), '[]') AS orgs

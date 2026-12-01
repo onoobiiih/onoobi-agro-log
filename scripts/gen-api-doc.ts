@@ -11,6 +11,7 @@ import { registerInfo } from '../server/src/routes/info';
 import { registerPatio } from '../server/src/routes/patio';
 import { registerStock } from '../server/src/routes/stock';
 import { registerTelemetry } from '../server/src/routes/telemetry';
+import { registerStaff } from '../server/src/routes/staff';
 
 const ACCESS: Record<string, string> = { public: 'pública', user: 'usuário', admin: 'admin' };
 const sections: [string, (r: Router) => void][] = [
@@ -19,6 +20,7 @@ const sections: [string, (r: Router) => void][] = [
   ['Carteira, banco e demonstrativos', registerFinance], ['Máquinas, transportadoras e indústrias', registerFleet], ['Fretes e cargas', registerFreights],
   ['Mercado, clima, notificações e dashboard', registerInfo], ['Silos, estoque e comércio', registerStock], ['Telemetria e ONOOBI CONNECT', registerTelemetry],
   ['Pátio, GPS, copiloto e documentos', registerPatio], ['Comunicação: chat e rádio PX', registerComms],
+  ['Cargos, painéis, documentos de todos, vídeo-anúncio e ajuda (v0.3)', registerStaff],
 ];
 let out = `# API REST
 

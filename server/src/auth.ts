@@ -11,6 +11,34 @@ export interface AuthUser {
   is_admin: boolean;
   status: string;
   token_version: number;
+  cargo?: string;
+  painel?: Painel;
+  nivel?: number;
+}
+
+// ---------------------------------------------------------------------------
+// Cargos: cada cargo abre um painel, e cada painel libera permissões no servidor.
+// ---------------------------------------------------------------------------
+export type Painel = 'motorista' | 'patio' | 'despacho' | 'moderacao' | 'gerencia' | 'administracao';
+export type Cap = 'patio' | 'fretes' | 'moderar' | 'documentos' | 'equipe';
+export const PAINEIS: Painel[] = ['motorista', 'patio', 'despacho', 'moderacao', 'gerencia', 'administracao'];
+export const PAINEL_CAPS: Record<Painel, Cap[]> = {
+  motorista: [],
+  patio: ['patio'],
+  despacho: ['patio', 'fretes'],
+  moderacao: ['moderar'],
+  gerencia: ['patio', 'fretes', 'moderar', 'documentos', 'equipe'],
+  administracao: ['patio', 'fretes', 'moderar', 'documentos', 'equipe'],
+};
+export function caps(u: Pick<AuthUser, 'is_admin' | 'painel'> | undefined): Cap[] {
+  if (!u) return [];
+  if (u.is_admin) return PAINEL_CAPS.administracao;
+  return PAINEL_CAPS[(u.painel ?? 'motorista') as Painel] ?? [];
+}
+/** Garante que o cargo da pessoa libera a permissão (administrador passa sempre). */
+export function requireCap(u: AuthUser | undefined, cap: Cap) {
+  if (!u) throw unauthorized();
+  if (!caps(u).includes(cap)) throw forbidden('Seu cargo não tem acesso a esta área');
 }
 
 const b64url = (b: Buffer | string) => Buffer.from(b).toString('base64url');
@@ -51,7 +79,8 @@ export async function authenticate(token: string | null): Promise<AuthUser | nul
   if (!token) return null;
   const payload = verifyJwt(token);
   if (!payload?.sub) return null;
-  const [u] = await sql`SELECT id, name, email, is_admin, status, token_version FROM users WHERE id = ${payload.sub}`;
+  const [u] = await sql`SELECT u.id, u.name, u.email, u.is_admin, u.status, u.token_version, u.cargo, c.painel, c.nivel
+                          FROM users u LEFT JOIN cargos c ON c.code = u.cargo WHERE u.id = ${payload.sub}`;
   if (!u || u.status !== 'ativo' || u.token_version !== payload.tv) return null;
   return u as AuthUser;
 }
