@@ -5,7 +5,7 @@ import { Alert, Badge, Card, Empty, Field, Loading, Modal, Tabs } from '../ui';
 import { AdminCargos, AdminContato, AdminVideo, CargoSelect } from './admin2';
 import { StaffDocuments } from './staff';
 
-const TABS: [string, string][] = [['geral', 'Visão geral'], ['usuarios', 'Usuários'], ['cargos', 'Cargos'], ['documentos', 'Documentos'], ['video', 'Vídeo-anúncio'],
+const TABS: [string, string][] = [['geral', 'Visão geral'], ['usuarios', 'Usuários'], ['cargos', 'Cargos'], ['documentos', 'Documentos'], ['video', 'Anúncios'],
   ['organizacoes', 'Organizações'], ['cadastros', 'Cadastros'], ['parametros', 'Economia e parâmetros'], ['fretes', 'Monitor de fretes'], ['cotacoes', 'Cotações'],
   ['integracoes', 'Integrações'], ['comunicacao', 'Moderação'], ['contato', 'Contato e ajuda'], ['auditoria', 'Auditoria']];
 

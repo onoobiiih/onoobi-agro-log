@@ -11,6 +11,7 @@ import { registerAdmin } from './routes/admin';
 import { registerAuth } from './routes/auth';
 import { registerComms } from './routes/comms';
 import { publicContact, registerStaff } from './routes/staff';
+import { registerProdutor, serveMedia } from './routes/produtor';
 import { registerFarms } from './routes/farms';
 import { registerFinance } from './routes/finance';
 import { setting } from './settings';
@@ -45,6 +46,7 @@ export function buildRouter() {
   registerPatio(r);
   registerComms(r);
   registerStaff(r);
+  registerProdutor(r);
   return r;
 }
 
@@ -106,6 +108,10 @@ export function startServer(port = config.port): Server {
                         ...(user.is_admin || (user.painel && user.painel !== 'motorista') ? ['staff'] : [])];
         if (srv.upgrade(req, { data: { userId: user.id, topics } })) return undefined;
         return new Response('Falha no WebSocket', { status: 400 });
+      }
+      // imagens e vídeos dos anúncios (endereço aleatório; o conteúdo é mostrado a todos os usuários)
+      if (url.pathname.startsWith('/media/') && (req.method === 'GET' || req.method === 'HEAD')) {
+        return serveMedia(req, url.pathname.slice(7)).catch(() => new Response('Erro', { status: 500 }));
       }
       if (url.pathname.startsWith('/api/')) {
         const res = (await router.handle(req, ip)) ?? json({ erro: { codigo: 'ROTA_INEXISTENTE', mensagem: 'Rota não encontrada' } }, 404);

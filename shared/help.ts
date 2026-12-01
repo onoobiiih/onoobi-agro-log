@@ -2,7 +2,7 @@
 // (sem chave de IA no servidor, a ajuda responde procurando aqui; com a chave, a IA usa este guia como base).
 export interface HelpEntry { id: string; topic: string; q: string; a: string; k: string[]; admin?: boolean }
 
-export const HELP_TOPICS = ['Começando', 'Fretes e pátio', 'GPS e viagem', 'Documentos', 'Rádio PX e chat', 'Conta e saldo', 'Cargos e avisos', 'Administração'];
+export const HELP_TOPICS = ['Começando', 'Fretes e pátio', 'GPS e viagem', 'Fazenda (produtor rural)', 'Documentos', 'Rádio PX e chat', 'Conta e saldo', 'Cargos e avisos', 'Administração'];
 
 export const HELP: HelpEntry[] = [
   { id: 'cadastro', topic: 'Começando', q: 'Como faço meu cadastro?',
@@ -41,6 +41,28 @@ export const HELP: HelpEntry[] = [
     a: 'No computador do jogo, instale o plugin de telemetria e rode o ONOOBI CONNECT com o endereço do site (peça o pacote ao administrador). Ele envia o aceite e a entrega da carga e a quilometragem. Sem o jogo ligado, a viagem é feita pelo GPS do app e fica marcada como simulada.',
     k: ['ets2', 'euro truck', 'jogo', 'telemetria', 'connect', 'plugin', 'pc'] },
 
+  { id: 'fazenda_criar', topic: 'Fazenda (produtor rural)', q: 'Como crio a minha fazenda?',
+    a: 'Com o cargo de Produtor Rural, abra o seu painel (botão Painel) e toque em "Criar minha fazenda": escolha o nome e a cidade. A fazenda já vem com uma área cedida com o Talhão 1, um silo, depósito de insumos, tanque de diesel, pátio de máquinas, capital inicial em ONC e os documentos da fazenda. Se você não tem o cargo, peça ao administrador.',
+    k: ['criar fazenda', 'minha fazenda', 'fazenda', 'produtor', 'produtor rural', 'comecar a plantar'] },
+  { id: 'terras', topic: 'Fazenda (produtor rural)', q: 'Como compro terras?',
+    a: 'Menu → Compra de terras (ou "Comprar terras" no painel do produtor). Escolha uma área e toque em Comprar: o valor sai do saldo da fazenda. A compra cria uma propriedade nova com o primeiro talhão e os documentos da terra (matrícula, CAR, CCIR e ITR virtuais). Sempre há terras à venda em várias regiões.',
+    k: ['terra', 'terras', 'comprar terra', 'area', 'hectare', 'propriedade', 'sitio'] },
+  { id: 'silo_construir', topic: 'Fazenda (produtor rural)', q: 'Como construo um silo?',
+    a: 'No painel do produtor, toque em "Construir silo", escolha a capacidade em toneladas (e se quer secador) e confirme. O custo sai do saldo da fazenda e o silo fica pronto na hora, com alvará, licença e vistoria virtuais. Em Silos e armazéns você acompanha ocupação, umidade, secagem e aeração.',
+    k: ['silo', 'construir silo', 'armazem', 'armazenar', 'secador', 'aeracao'] },
+  { id: 'plantar', topic: 'Fazenda (produtor rural)', q: 'Como planto e colho?',
+    a: 'Em Talhões e lavouras, toque no talhão e escolha a operação (preparar o solo, corrigir, plantar, tratar, colher). Cada operação precisa de máquina: trator e o implemento certo, ou a colheitadeira. A operação anda com o tempo do jogo; na colheita, os grãos vão para o silo da fazenda.',
+    k: ['plantar', 'plantio', 'colher', 'colheita', 'talhao', 'lavoura', 'safra', 'semear'] },
+  { id: 'maquinas', topic: 'Fazenda (produtor rural)', q: 'Onde consigo máquinas para a fazenda?',
+    a: 'Na Concessionária: dá para comprar à vista, financiar pelo ONOOBI BANK ou alugar. As máquinas compradas aparecem na Garagem. As marcas do catálogo são fictícias.',
+    k: ['maquina', 'trator', 'plantadeira', 'colheitadeira', 'concessionaria', 'garagem', 'alugar'] },
+  { id: 'vender_safra', topic: 'Fazenda (produtor rural)', q: 'Como vendo a minha produção?',
+    a: 'Menu → Compras e vendas → Vender produção: escolha o produto do seu silo, a quantidade e o comprador e toque em "Vender e solicitar frete". A venda gera um frete na Central para um motorista levar; você recebe quando a carga é entregue.',
+    k: ['vender', 'venda', 'producao', 'safra', 'soja', 'milho', 'comprador'] },
+  { id: 'docs_fazenda', topic: 'Fazenda (produtor rural)', q: 'Quais são os documentos da fazenda?',
+    a: 'Matrícula do imóvel (na criação da fazenda e em cada terra comprada), CAR, CCIR e ITR de cada propriedade, inscrição estadual de produtor, alvará, licença de operação e vistoria de cada silo e depósito, e receituário agronômico quando você aplica defensivo. Ficam em Documentos e no painel do produtor. Todos são virtuais, sem valor fiscal.',
+    k: ['documentos da fazenda', 'matricula', 'car', 'ccir', 'itr', 'inscricao estadual', 'licenca', 'alvara', 'receituario'] },
+
   { id: 'nota', topic: 'Documentos', q: 'Como assino a nota fiscal?',
     a: 'Quando o caminhão termina de carregar, aparece o botão Assinar no Painel do motorista (e em Documentos). A assinatura é fictícia, com o nome do seu cadastro. Para escolher entre letra cursiva ou desenhar com o dedo, vá em Documentos → Minha assinatura. Os documentos são virtuais, do jogo, sem valor fiscal.',
     k: ['nota', 'nota fiscal', 'assinar', 'assinatura', 'nfe', 'danfe'] },
@@ -72,10 +94,10 @@ export const HELP: HelpEntry[] = [
     k: ['sair', 'deslogar', 'logout', 'trocar de conta'] },
 
   { id: 'cargos', topic: 'Cargos e avisos', q: 'O que são os cargos?',
-    a: 'O administrador dá um cargo para cada pessoa: Motorista, Motorista Sênior, Operador de Pátio, Despachante de Fretes, Moderador, Gerente ou Administrador (e outros que ele criar). Cada cargo abre um painel diferente ao entrar no app. Quando seu cargo muda, aparece o aviso na sua tela.',
+    a: 'O administrador dá um cargo para cada pessoa: Motorista, Motorista Sênior, Produtor Rural, Operador de Pátio, Despachante de Fretes, Moderador, Gerente ou Administrador (e outros que ele criar). Cada cargo abre um painel diferente ao entrar no app. Quando seu cargo muda, aparece o aviso na sua tela.',
     k: ['cargo', 'cargos', 'promovido', 'promocao', 'painel', 'gerente', 'operador', 'despachante', 'moderador'] },
-  { id: 'video', topic: 'Cargos e avisos', q: 'Apareceu um vídeo na minha tela. O que é?',
-    a: 'É um vídeo-anúncio do administrador para todos. Se estiver sem som, toque em "Ativar som". Quando o botão de fechar liberar, você pode fechar; ele não aparece de novo.',
+  { id: 'video', topic: 'Cargos e avisos', q: 'Apareceu um vídeo ou uma imagem na minha tela. O que é?',
+    a: 'É um anúncio do administrador para todos. Se estiver sem som, toque em "Ativar som". Quando o botão de fechar liberar, você pode fechar; ele não aparece de novo.',
     k: ['video', 'anuncio', 'propaganda', 'youtube', 'tela'] },
   { id: 'notificacoes', topic: 'Cargos e avisos', q: 'Onde vejo os avisos?',
     a: 'No sino, no topo da tela. O número mostra quantos avisos você ainda não leu.',
@@ -87,9 +109,9 @@ export const HELP: HelpEntry[] = [
   { id: 'adm_cargo', topic: 'Administração', admin: true, q: 'Como dou um cargo para alguém?',
     a: 'Administração → Usuários: na linha da pessoa, escolha o cargo na coluna Cargo. Na hora aparece na tela dela "Parabéns, você foi promovido(a)…" (se estiver com o app fechado, aparece quando abrir). Em Administração → Cargos você cria cargos novos, com nome, nível, cor, insígnia e o painel que abrem.',
     k: ['dar cargo', 'promover', 'cargo', 'mudar cargo', 'criar cargo'] },
-  { id: 'adm_video', topic: 'Administração', admin: true, q: 'Como passo um vídeo na tela de todos?',
-    a: 'Administração → Vídeo-anúncio: cole o link do YouTube ou o link do ARQUIVO de vídeo do Discord (cdn.discordapp.com…), escreva um título se quiser e toque em "Exibir agora para todos". Quem está com o app aberto vê na hora; quem abrir depois vê enquanto o anúncio estiver ativo. Links de arquivo do Discord expiram depois de um tempo.',
-    k: ['video', 'anuncio', 'propaganda', 'youtube', 'discord', 'passar video'] },
+  { id: 'adm_video', topic: 'Administração', admin: true, q: 'Como passo um vídeo ou uma imagem na tela de todos?',
+    a: 'Administração → Anúncios. Escolha: "Vídeo por link" (YouTube ou o link do ARQUIVO de vídeo do Discord), "Vídeo do celular" (envia um vídeo da sua galeria) ou "Imagem" (da galeria ou por link). Escreva um título se quiser e toque em "Exibir agora para todos". Quem está com o app aberto vê na hora; quem abrir depois vê enquanto o anúncio estiver ativo.',
+    k: ['video', 'anuncio', 'propaganda', 'youtube', 'discord', 'passar video', 'imagem', 'foto', 'celular', 'galeria'] },
   { id: 'adm_docs', topic: 'Administração', admin: true, q: 'Onde vejo os documentos de cada motorista?',
     a: 'Administração → Documentos: todos os documentos ficam separados por nome da pessoa e por data, com busca por nome, filtro por tipo e período.',
     k: ['documentos', 'motoristas', 'notas', 'ver documentos', 'admin'] },

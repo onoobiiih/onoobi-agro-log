@@ -8,6 +8,8 @@ Cooperativas, fazendas, transportadoras, indústrias e motoristas participam de 
 
 > **Publicar para a sua equipe, grátis:** veja [Publicar grátis (Render)](#publicar-grátis-render) — um clique cria o site e o banco; depois, se quiser o site sempre no ar, troca-se o plano (≈ US$ 13/mês).
 >
+> **v0.4** — cargo **Produtor Rural** com fazenda própria (área, silo, capital inicial, construir silos, comprar terras e documentos da fazenda) e anúncios com **imagem** e **vídeo enviado do celular**.
+>
 > **v0.3** — cargos com painéis próprios e aviso de promoção, rádio PX com cara de rádio e bipes personalizados, documentos de todos para a administração, vídeo-anúncio para todos, tutorial, “Como usar”, Ajuda IA e contato do suporte (veja [Novidades da v0.3](#novidades-da-v03)).
 >
 > **v0.2** — pátio com fila real de carregamento e descarga, nota fiscal e documentos virtuais com assinatura, GPS com voz para todos os motoristas, copiloto, chat e rádio PX (veja [Novidades da v0.2](#novidades-da-v02)). Tudo o que está marcado como ✅ abaixo roda e foi testado. O que depende de credenciais, licenças ou de uma próxima fase está identificado em [docs/ROADMAP.md](docs/ROADMAP.md) e [docs/INTEGRACOES.md](docs/INTEGRACOES.md). Todos os dados de demonstração são fictícios.
@@ -16,8 +18,8 @@ Cooperativas, fazendas, transportadoras, indústrias e motoristas participam de 
 
 | Parte | Tecnologia | Situação |
 |---|---|---|
-| Banco de dados | PostgreSQL 14+ (11 migrations) | ✅ Regras críticas no próprio banco: escrituração ONC por partidas dobradas, estoque, silos, fretes |
-| Servidor | Bun + TypeScript, sem dependências externas | ✅ 168 rotas REST, WebSocket, autenticação, permissões por organização, auditoria, processamento contínuo |
+| Banco de dados | PostgreSQL 14+ (12 migrations) | ✅ Regras críticas no próprio banco: escrituração ONC por partidas dobradas, estoque, silos, fretes |
+| Servidor | Bun + TypeScript, sem dependências externas | ✅ 177 rotas REST, WebSocket, autenticação, permissões por organização, auditoria, processamento contínuo |
 | App (Android, iOS e web administrativo) | PWA em React 19 | ✅ Instalável no celular; painéis de cooperativa, produtor, transportadora, motorista e administração |
 | Plugin do jogo | C++17 sobre o SCS Telemetry SDK oficial | ✅ Compilado e testado com um “jogo falso” que chama as mesmas funções do ETS2 |
 | ONOOBI CONNECT (Windows) | Bun/TypeScript → `.exe` | ✅ Pareamento por código, envio assinado (HMAC), fila offline |
@@ -34,7 +36,8 @@ Cooperativas, fazendas, transportadoras, indústrias e motoristas participam de 
 - ✅ **Cargos com painéis próprios.** Motorista, Motorista Sênior, Operador de Pátio, Despachante, Moderador, Gerente e Administrador (e os que o administrador criar). Cada cargo abre um painel diferente e libera permissões conferidas no servidor. Ao trocar o cargo, aparece na tela da pessoa **“Parabéns! Você foi promovido(a) a …”** em tempo real (ou quando ela abrir o app).
 - ✅ **Rádio PX com cara de rádio:** visor âmbar, botões de VOLUME e CANAL, POWER, LEDs e microfone de mão com PTT. **Bipe de cada um:** 8 prontos, arquivo do celular ou link da internet (o app corta até 3 s e você escolhe o trecho).
 - ✅ **Documentos de todos** na administração (e para gerentes), separados por nome e por data, com busca e filtros.
-- ✅ **Vídeo-anúncio:** o administrador cola um link do YouTube ou do arquivo de vídeo do Discord e o vídeo abre na tela de todos, com som (com o toque que os celulares exigem).
+- ✅ **Anúncios para todos:** vídeo por link (YouTube, arquivo do Discord), **vídeo enviado do celular** ou **imagem** (da galeria ou por link); abre na tela de todos, com som (com o toque que os celulares exigem). *(imagem e vídeo do celular: v0.4)*
+- ✅ **Produtor Rural** *(v0.4)*: cria a própria fazenda (área cedida com talhão, silo, depósito, tanque, pátio e capital inicial em ONC), constrói silos, compra terras (sempre há áreas à venda) e recebe os documentos da fazenda — matrícula do imóvel, CAR, CCIR, ITR, inscrição estadual e licenças.
 - ✅ **Tutorial** com *Pular*, **Como usar e ajuda**, **Ajuda IA** (pelo guia; IA generativa opcional) e **WhatsApp/Instagram** clicáveis, editáveis pelo administrador.
 
 Detalhes, limites e o que foi testado: [docs/CARGOS_RADIO_VIDEO_AJUDA.md](docs/CARGOS_RADIO_VIDEO_AJUDA.md).
@@ -122,7 +125,7 @@ Ao aceitar no jogo um trabalho compatível com o frete reservado, o caminhão en
 
 ```bash
 ./database/tests/run.sh                 # regras do banco: dinheiro, silos, fretes (SQL)
-cd server && bun test --isolate        # cálculos (30) + GPS/documentos (9) + API com Postgres real (21) + v0.3: cargos, bipes, vídeo, ajuda (11)
+cd server && bun test --isolate        # cálculos (30) + GPS/documentos (9) + API com Postgres real (21) + v0.3: cargos, bipes, vídeo, ajuda (11) + v0.4: produtor, arquivos (6)
 SCS_SDK_INCLUDE=/caminho/scs_sdk/include ./scripts/e2e-telemetria.sh   # jogo falso → plugin → CONNECT → fila → nota → descarga → pagamento
 ./scripts/smoke-render.sh               # simula o primeiro início no Render: banco vazio, produção, admin, mundo base, cadastro
 ```

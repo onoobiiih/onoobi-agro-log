@@ -109,13 +109,15 @@ function BuyMachine({ model, orgId, onClose }: { model: any; orgId: string; onCl
 }
 
 export function LandPage() {
-  const { org } = useApp();
+  const { org, me } = useApp();
   const { data, reload } = useApi<any[]>('/api/land/listings');
   const { run, busy } = useAction();
   if (!data) return <Loading />;
   return (
     <div className="stack" style={{ gap: 16 }}>
-      <div className="page-head"><div><h1><PiMapTrifold /> Compra de terras</h1><p>Áreas em diferentes regiões do Brasil. Cada compra cria uma propriedade com o primeiro talhão desenhado.</p></div></div>
+      <div className="page-head"><div><h1><PiMapTrifold /> Compra de terras</h1><p>Áreas em diferentes regiões do Brasil. Cada compra cria uma propriedade com o primeiro talhão desenhado e os documentos da terra (matrícula, CAR, CCIR, ITR). Preços em ONC, a moeda virtual do jogo.</p></div></div>
+      {org?.type !== 'fazenda' && <Alert kind="info">Para comprar terras você precisa de uma fazenda. {me?.cargo?.painel === 'produtor' ? <>Crie a sua no <a href="#/">seu painel</a>.</> : 'Peça ao administrador o cargo de Produtor Rural ou o vínculo com uma fazenda.'}</Alert>}
+      {org?.type === 'fazenda' && <div className="small muted">Saldo disponível para comprar: veja em <a href="#/">seu painel</a> ou na <a href="#/carteira">Carteira</a>.</div>}
       {!data.length ? <Empty text="Nenhuma área à venda." /> : (
         <div className="grid auto">
           {data.map((l) => (

@@ -220,7 +220,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (msg.type === 'notification') {
       setUnread((u) => u + 1);
       // a mudança de cargo já aparece em tela cheia (com voz); não repete em aviso pequeno
-      if (msg.notification.kind !== 'cargo') toast(msg.notification.title, msg.notification.severity === 'critico' ? 'erro' : 'ok');
+      if (!['cargo', 'fazenda_criada', 'silo_construido'].includes(msg.notification.kind)) toast(msg.notification.title, msg.notification.severity === 'critico' ? 'erro' : 'ok');
       showSystemNotification(msg.notification.title, msg.notification.body);
     }
     if (msg.type === 'tick' && msg.sim_now) setClock((c) => (c ? { ...c, sim_now: msg.sim_now } : c));

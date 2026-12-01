@@ -1,4 +1,4 @@
-# v0.3 — Cargos, rádio PX novo, documentos de todos, vídeo-anúncio, tutorial e ajuda
+# v0.3 e v0.4 — Cargos, Produtor Rural, rádio PX novo, documentos de todos, anúncios, tutorial e ajuda
 
 ## Cargos e painéis
 
@@ -9,6 +9,7 @@ tem um **painel**: a tela que a pessoa vê ao entrar no app e as áreas que ela 
 |---|---|---|---|
 | 🚚 Motorista | 1 | Painel geral / do motorista | fretes, pátio, GPS, documentos próprios, chat e rádio |
 | ⭐ Motorista Sênior | 2 | igual ao motorista | igual ao motorista, com a insígnia de sênior |
+| 🌾 Produtor Rural | 3 | Painel do produtor rural | a própria fazenda: talhões e lavouras, silos, estoque, compra de terras, máquinas, vendas e documentos da fazenda |
 | 🏗️ Operador de Pátio | 3 | Painel do pátio | filas de carga e descarga de **todas** as unidades |
 | 📋 Despachante de Fretes | 4 | Painel de despacho | todas as cargas em andamento, fretes abertos e pátio |
 | 🛡️ Moderador | 5 | Painel de moderação | denúncias do chat, apagar mensagens, silenciar (não silencia administrador) |
@@ -23,6 +24,26 @@ tem um **painel**: a tela que a pessoa vê ao entrar no app e as áreas que ela 
   promovido(a) a …”* com confete e voz. Se o app estiver fechado, o aviso aparece quando ela abrir. Se o
   novo cargo tiver nível **menor**, a mensagem é neutra (*“Seu cargo agora é …”*).
 - As permissões são conferidas **no servidor** (não só escondidas na tela).
+
+## Produtor Rural (v0.4)
+
+Com o cargo **Produtor Rural**, a pessoa abre o **Painel do produtor rural**:
+
+- **Criar minha fazenda** (nome e cidade). A fazenda já vem com: área **cedida** de 50 ha com o *Talhão 1*,
+  **silo de 1.000 t** com aeração, depósito de insumos, tanque de diesel, pátio de máquinas e **capital
+  inicial de 2.000.000 ONC**. Cada pessoa cria **uma** fazenda (ajustável). Tudo em *Administração →
+  Parâmetros → produtor* (capital, área, silo, preço do silo, limite, terras à venda).
+- **Painel da fazenda:** saldo, área, talhões com o estado e a lavoura, silos com a ocupação, máquinas e
+  atalhos para Talhões e lavouras, Silos e armazéns, Estoque, **Comprar terras**, Garagem,
+  Concessionária, Compras e vendas, Pedir frete, Clima e **Documentos da fazenda**.
+- **Construir silo** (100 a 20.000 t no painel, com ou sem secador): pago com o saldo da fazenda, pronto na
+  hora, com alvará, licença de operação e vistoria virtuais.
+- **Terras à venda**: o sistema mantém sempre pelo menos 8 áreas à venda (sítios, lavouras e áreas de
+  cerrado em várias regiões), inclusive num servidor novo. Preços em ONC, sem relação com preços reais.
+- **Documentos da fazenda** (todos virtuais, sem valor fiscal): **certidão de matrícula do imóvel** (nova:
+  na área inicial e em cada terra comprada), CAR, CCIR e ITR de cada propriedade, inscrição estadual de
+  produtor, alvará/licença/vistoria de cada silo e depósito e o receituário agronômico das aplicações.
+- Quem já era dono ou gestor só de fazendas passa a ter o cargo Produtor Rural automaticamente.
 
 ## Rádio PX novo
 
@@ -62,6 +83,22 @@ depois, enquanto estiver ativo (1 h a 7 dias, ou até encerrar). Cada pessoa vê
   link do arquivo. Links de arquivo do Discord **expiram** depois de um tempo — o painel mostra a validade
   quando o link informa. Para anúncios longos, prefira YouTube (pode ser *não listado*).
 
+### Imagem e vídeo do celular (v0.4)
+
+Em **Administração → Anúncios** há três opções: **Vídeo por link**, **Vídeo do celular** (escolha da
+galeria) e **Imagem** (da galeria ou por link https).
+
+- O envio é feito em pedaços de 1 MB, com nova tentativa automática se a internet do celular falhar, e
+  barra de progresso. Fotos são reduzidas para até 1920 px antes de enviar (GIF vai como está).
+- Limites: vídeo até **80 MB** (cerca de 1 minuto em 720p) e imagem até **8 MB** — ajustáveis em
+  *Parâmetros → anuncios*.
+- Os arquivos ficam no **banco de dados** do app (no Render gratuito o banco tem 1 GB). A lista *Arquivos
+  enviados* mostra o espaço usado e permite excluir (não deixa excluir arquivo de anúncio no ar).
+- Os vídeos são entregues em trechos (o iPhone exige isso para tocar). Vídeo **.MOV do iPhone em HEVC**
+  pode não tocar em alguns Android: o app avisa e sugere *Ajustes → Câmera → Formatos → Mais Compatível*.
+- O endereço de cada arquivo é aleatório e não exige login (para tocar em qualquer aparelho); como o
+  anúncio aparece para todos os usuários, não use isso para nada privado.
+
 ## Tutorial, “Como usar”, Ajuda IA e contato
 
 - **Tutorial** na primeira vez que a pessoa entra, com passos do jeito do cargo dela e o botão **Pular
@@ -83,5 +120,11 @@ depois, enquanto estiver ativo (1 h a 7 dias, ou até encerrar). Cada pessoa vê
   (YouTube, Discord, substituição, encerrar, contagem) e Ajuda IA pelo guia.
 - Telas conferidas num celular simulado (390×844): tutorial, rádio, transmissão, promoção, painéis de
   pátio, despacho, moderação e gerência, documentos, cargos, vídeo-anúncio, ajuda e bipe por arquivo.
+- v0.4: 6 testes novos (`server/test/v04.test.ts`): criar fazenda (área, silo, depósito, capital,
+  documentos, limite de uma por pessoa), construir silo (cobrança e documentos), terras repostas e compra
+  com matrícula/CAR/CCIR/ITR, contabilidade fechando em zero, envio em pedaços, entrega com trechos
+  (Range), anúncio com vídeo e imagem enviados e exclusão de arquivos. Telas conferidas no celular
+  simulado, incluindo um vídeo MP4 enviado tocando na tela de outro usuário.
 - **Não testado aqui:** reprodução real do YouTube e de links do Discord (sem internet neste ambiente),
-  bipe por link de sites reais e a Ajuda IA com a chave da Anthropic.
+  bipe por link de sites reais, a Ajuda IA com a chave da Anthropic e envio de vídeos grandes por uma
+  conexão de celular de verdade.

@@ -208,7 +208,7 @@ export function registerStaff(r: Router) {
   });
 
   // ------------------------------------------------------------------ vídeo-anúncio
-  const annCols = sql`a.id, a.kind, a.url, a.video_id, a.title, a.message, a.skip_after_s, a.created_at, a.ends_at, a.ended_at`;
+  const annCols = sql`a.id, a.kind, a.url, a.video_id, a.title, a.message, a.skip_after_s, a.created_at, a.ends_at, a.ended_at, a.media_id`;
   const activeAnn = sql`a.ended_at IS NULL AND (a.ends_at IS NULL OR a.ends_at > now())`;
   const toPublic = (a: any) => ({ id: a.id, kind: a.kind, url: a.url, video_id: a.video_id, title: a.title, message: a.message,
                                   skip_after_s: a.skip_after_s, created_at: a.created_at, start: a.start ?? 0 });
@@ -220,18 +220,34 @@ export function registerStaff(r: Router) {
       FROM announcements a LEFT JOIN users u ON u.id = a.created_by ORDER BY a.id DESC LIMIT 50`);
 
   const createAnn = async (user: AuthUser, b: any, ip: string) => {
-    const url = v.str(b.url, 'link do vídeo', 10, 2000);
-    const info = parseVideoUrl(url);
-    if ('erro' in info) throw badRequest(info.erro);
+    // Três origens: arquivo enviado do celular (imagem ou vídeo), link de imagem, ou link de vídeo (YouTube/Discord/.mp4)
+    let url: string, info: any, mediaId: string | null = null;
+    if (b.media_id) {
+      mediaId = v.uuid(b.media_id, 'arquivo');
+      const [m] = await sql`SELECT kind, complete FROM media WHERE id = ${mediaId}`;
+      if (!m || !m.complete) throw badRequest('Arquivo não encontrado ou envio incompleto');
+      url = `/media/${mediaId}`;
+      info = { kind: m.kind === 'imagem' ? 'imagem' : 'video', start: 0, expires_at: null };
+    } else if (b.tipo === 'imagem') {
+      url = v.str(b.url, 'link da imagem', 10, 2000);
+      let u: URL;
+      try { u = new URL(url); } catch { throw badRequest('Cole o link completo da imagem, começando com https://'); }
+      if (u.protocol !== 'https:') throw badRequest('Use um link https:// (seguro).');
+      info = { kind: 'imagem', start: 0, expires_at: null };
+    } else {
+      url = v.str(b.url, 'link do vídeo', 10, 2000);
+      info = parseVideoUrl(url);
+      if ('erro' in info) throw badRequest(info.erro);
+    }
     const hours = b.horas == null ? 24 : v.int(Number(b.horas), 'duração', 0, 24 * 30); // 0 = até encerrar
     const skip = v.int(Number(b.skip_after_s ?? 5), 'fechar depois de', 0, 120);
     const [a] = await sql.begin(async (tx) => {
       // só um anúncio ativo por vez: o novo substitui o anterior
       const old = await tx`UPDATE announcements a SET ended_at = now() WHERE ${activeAnn} RETURNING id`;
       for (const o of old) publish('public', { type: 'anuncio_fim', id: o.id });
-      return tx`INSERT INTO announcements (kind, url, video_id, title, message, skip_after_s, created_by, ends_at)
+      return tx`INSERT INTO announcements (kind, url, video_id, title, message, skip_after_s, created_by, ends_at, media_id)
                 VALUES (${info.kind}, ${url}, ${info.kind === 'youtube' ? info.video_id : null}, ${v.optStr(b.title, 'título', 120)}, ${v.optStr(b.message, 'mensagem', 600)},
-                        ${skip}, ${user.id}, ${hours ? new Date(Date.now() + hours * 3600_000).toISOString() : null}::timestamptz)
+                        ${skip}, ${user.id}, ${hours ? new Date(Date.now() + hours * 3600_000).toISOString() : null}::timestamptz, ${mediaId})
                 RETURNING *`;
     });
     const pub = { ...toPublic(a), start: info.kind === 'youtube' ? info.start : 0 };
@@ -244,7 +260,8 @@ export function registerStaff(r: Router) {
     const [a] = await sql`SELECT * FROM announcements WHERE id = ${v.int(Number(ctx.params.id), 'anúncio', 1)}`;
     if (!a) throw notFound('Anúncio não encontrado');
     const b = await ctx.body();
-    return createAnn(ctx.user!, { url: a.url, title: a.title, message: a.message, skip_after_s: a.skip_after_s, horas: b.horas ?? 24 }, ctx.ip);
+    return createAnn(ctx.user!, { url: a.url, media_id: a.media_id, tipo: a.kind === 'imagem' ? 'imagem' : undefined, title: a.title, message: a.message,
+                                  skip_after_s: a.skip_after_s, horas: b.horas ?? 24 }, ctx.ip);
   });
   r.post('/api/admin/announcements/:id/end', 'admin', async (ctx) => {
     const id = v.int(Number(ctx.params.id), 'anúncio', 1);
@@ -260,8 +277,8 @@ export function registerStaff(r: Router) {
        WHERE ${activeAnn} AND NOT EXISTS (SELECT 1 FROM announcement_views x WHERE x.announcement_id = a.id AND x.user_id = ${ctx.user!.id} AND x.closed_at IS NOT NULL)
        ORDER BY a.id DESC LIMIT 1`;
     return rows.map((a: any) => {
-      const info = parseVideoUrl(a.url);
-      return { ...toPublic(a), start: !('erro' in info) && info.kind === 'youtube' ? info.start : 0 };
+      const info = a.kind === 'youtube' ? parseVideoUrl(a.url) : null;
+      return { ...toPublic(a), start: info && !('erro' in info) && info.kind === 'youtube' ? info.start : 0 };
     });
   });
   r.post('/api/announcements/:id/seen', 'user', async (ctx) => {

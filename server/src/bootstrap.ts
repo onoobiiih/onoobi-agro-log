@@ -120,4 +120,9 @@ export async function bootstrap(env = process.env) {
       if (n) console.log(`[início] ${n} fretes iniciais publicados pelos agentes automatizados.`);
     }
   } catch (e) { console.error('[início] falha ao criar o mundo base', e); }
+  try {
+    const { ensureLandListings } = await import('./services/farmstart');
+    const n = await ensureLandListings();
+    if (n) console.log(`[início] ${n} terras à venda publicadas (valores virtuais).`);
+  } catch (e) { console.error('[início] falha ao publicar terras à venda', e); }
 }

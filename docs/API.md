@@ -254,3 +254,18 @@ Ingestão de telemetria: `POST /api/connect/ingest` com cabeçalhos `x-onoobi-de
 | POST | `/api/help/ask` | usuário |
 | GET | `/api/help/count` | pública |
 | GET | `/api/staff/can` | usuário |
+
+
+## Produtor Rural e arquivos dos anúncios (v0.4)
+
+| Método | Rota | Acesso |
+|---|---|---|
+| GET | `/api/produtor/resumo` | usuário |
+| POST | `/api/produtor/fazenda` | usuário |
+| POST | `/api/produtor/silos` | usuário |
+| POST | `/api/admin/media` | admin |
+| PUT | `/api/admin/media/:id/chunks/:idx` | admin |
+| POST | `/api/admin/media/:id/finish` | admin |
+| GET | `/api/admin/media` | admin |
+| DELETE | `/api/admin/media/:id` | admin |
+| POST | `/api/land/refresh` | usuário |

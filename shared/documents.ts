@@ -11,7 +11,7 @@ export type DocKind =
   | 'nfe' | 'cte' | 'mdfe' | 'ciot' | 'vale_pedagio' | 'ordem_carregamento' | 'ticket_pesagem' | 'laudo_classificacao'
   | 'romaneio' | 'comprovante_entrega' | 'recibo_frete' | 'cnh' | 'toxicologico' | 'rntrc' | 'crlv' | 'cronotacografo'
   | 'apolice_rctrc' | 'car' | 'ccir' | 'itr' | 'ie_produtor' | 'alvara' | 'licenca_operacao' | 'avcb' | 'certificado_armazem'
-  | 'receituario';
+  | 'receituario' | 'matricula';
 
 export type DocGroup = 'Fiscais' | 'Transporte' | 'Pátio' | 'Motorista' | 'Veículo' | 'Empresa' | 'Propriedade' | 'Agronômico';
 export const DOC_KINDS: Record<DocKind, { name: string; group: DocGroup; about: string }> = {
@@ -36,6 +36,7 @@ export const DOC_KINDS: Record<DocKind, { name: string; group: DocGroup; about: 
   ccir: { name: 'CCIR (virtual)', group: 'Propriedade', about: 'Certificado de cadastro do imóvel rural.' },
   itr: { name: 'ITR — recibo da declaração (virtual)', group: 'Propriedade', about: 'Imposto territorial rural (aqui sem cobrança real).' },
   ie_produtor: { name: 'Inscrição estadual de produtor (virtual)', group: 'Propriedade', about: 'Cadastro do produtor rural no estado.' },
+  matricula: { name: 'Certidão de matrícula do imóvel (virtual)', group: 'Propriedade', about: 'No mundo real, a matrícula no cartório de registro de imóveis prova quem é o dono da terra. Aqui é emitida na compra da terra ou na área inicial da fazenda.' },
   alvara: { name: 'Alvará de funcionamento (virtual)', group: 'Empresa', about: 'Licença municipal para operar.' },
   licenca_operacao: { name: 'Licença de operação ambiental (virtual)', group: 'Empresa', about: 'Licença ambiental da unidade.' },
   avcb: { name: 'Auto de vistoria do Corpo de Bombeiros (virtual)', group: 'Empresa', about: 'Vistoria de prevenção de incêndio.' },
@@ -408,6 +409,21 @@ export function buildPropertyDoc(kind: 'car' | 'ccir' | 'itr', p: { id: string; 
   return { kind, title: 'Recibo da declaração do ITR (VIRTUAL)', subtitle: WATERMARK, number: `ITR-${p.year}-${digits(`itr:${p.id}`, 8)}`, issuer: 'Receita do jogo (fictícia)',
     sections: [{ fields: [...base, { l: 'Exercício', v: String(p.year), w: 4 }, { l: 'Imposto devido', v: `${fmt.onc(0)} (não simulado)`, w: 4 }] }], footer: DISCLAIMER };
 }
+export function buildMatricula(p: { id: string; name: string; owner: string; owner_reg: string; city: string; uf: string; area_ha: number; since: string;
+  price_onc: number; origem: 'compra' | 'cessao'; seller?: string }): DocBody {
+  return { kind: 'matricula', title: 'Certidão de matrícula do imóvel rural (VIRTUAL)', subtitle: WATERMARK, number: `MAT-${digits(`mat:${p.id}`, 6)}`,
+    issuer: 'Cartório de registro de imóveis do jogo (fictício)',
+    sections: [
+      { fields: [{ l: 'Imóvel', v: p.name, w: 8, strong: true }, { l: 'Município', v: `${p.city}/${p.uf}`, w: 4 }, { l: 'Proprietário', v: p.owner, w: 8 },
+        { l: 'CNPJ/CPF (fictício)', v: p.owner_reg, w: 4, mono: true }, { l: 'Área', v: `${fmt.n(p.area_ha, 2)} ha`, w: 4 }, { l: 'Data do registro', v: fmt.date(p.since), w: 4 },
+        { l: 'Valor da transação', v: p.origem === 'cessao' ? 'Cessão inicial (sem valor)' : fmt.onc(p.price_onc), w: 4 }] },
+      { text: p.origem === 'compra'
+        ? `R-1 — Compra e venda: o imóvel foi adquirido de ${p.seller ?? 'vendedor fictício'} por ${fmt.onc(p.price_onc)} (moeda virtual do jogo).`
+        : 'R-1 — Cessão: área inicial cedida ao produtor pelo jogo para começar a produzir, sem valor de revenda.' },
+    ],
+    footer: DISCLAIMER };
+}
+
 export function buildOrgDoc(kind: 'ie_produtor' | 'alvara' | 'licenca_operacao' | 'avcb' | 'certificado_armazem',
   o: { id: string; name: string; reg: string; unit: string; city: string; uf: string; since: string; activity: string; capacity_t?: number | null }): DocBody {
   const titles: Record<typeof kind, string> = {

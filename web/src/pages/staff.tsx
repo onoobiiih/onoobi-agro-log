@@ -7,9 +7,10 @@ import { can, fmt, useApi, useApp, type Cargo } from '../lib';
 import { Badge, Card, Empty, Loading, Stat, Tabs } from '../ui';
 import { DashboardPage } from './dashboard';
 import { Moderation } from './admin';
+import { ProdutorPanel } from './produtor';
 
 export const PAINEL_LABEL: Record<string, string> = {
-  motorista: 'Painel do motorista', patio: 'Painel do pátio', despacho: 'Painel de despacho', moderacao: 'Painel de moderação',
+  motorista: 'Painel do motorista', produtor: 'Painel do produtor rural', patio: 'Painel do pátio', despacho: 'Painel de despacho', moderacao: 'Painel de moderação',
   gerencia: 'Painel de gerência', administracao: 'Administração completa',
 };
 
@@ -22,6 +23,7 @@ export function CargoChip({ cargo, small }: { cargo?: Cargo | null; small?: bool
 export function CargoHome() {
   const { me } = useApp();
   switch (me?.cargo?.painel) {
+    case 'produtor': return <ProdutorPanel />;
     case 'patio': return <PatioPanel />;
     case 'despacho': return <DespachoPanel />;
     case 'moderacao': return <ModeracaoPanel />;

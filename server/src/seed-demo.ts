@@ -90,6 +90,7 @@ export async function seedDemo() {
   const admin = await user('admin@onoobi.demo', 'Administrador (demo)', true);
   const coopU = await user('cooperativa@onoobi.demo', 'Ana Ribeiro — Cooperativa (demo)');
   const prodU = await user('produtor@onoobi.demo', 'Carlos Menezes — Produtor (demo)');
+  await sql`UPDATE users SET cargo = 'produtor_rural' WHERE id = ${prodU}`;
   const transU = await user('transportadora@onoobi.demo', 'Paulo Lima — TransCerrado (demo)');
   const joao = await user('motorista@onoobi.demo', 'João Batista — Motorista autônomo (demo)');
   const maria = await user('motorista2@onoobi.demo', 'Maria Souza — Motorista TransCerrado (demo)');

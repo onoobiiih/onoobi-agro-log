@@ -1,7 +1,8 @@
 // Fazendas: propriedades, talhões, culturas e operações agrícolas.
 import { requireOrg } from '../auth';
 import { audit } from '../audit';
-import { issueReceituario } from '../services/documents';
+import { ensureBaseDocuments, issueReceituario } from '../services/documents';
+import { ensureLandListings, issueMatricula } from '../services/farmstart';
 import { sql, num } from '../db';
 import { badRequest, notFound } from '../errors';
 import { v, type Ctx, type Router } from '../http';
@@ -264,9 +265,9 @@ export function registerFarms(r: Router) {
   });
 
   // Compra de terras
-  r.get('/api/land/listings', 'user', () => sql`
+  r.get('/api/land/listings', 'user', async () => { await ensureLandListings().catch((e) => console.error('[terras]', e)); return sql`
     SELECT l.id, l.title, l.area_ha::float8, l.price_cents::float8, l.soil_type, l.fertility::float8, l.polygon, c.name AS city, c.uf, c.region
-      FROM land_listings l JOIN cities c ON c.id = l.city_id WHERE l.available ORDER BY c.uf, l.price_cents`);
+      FROM land_listings l JOIN cities c ON c.id = l.city_id WHERE l.available ORDER BY l.price_cents`; });
 
   r.post('/api/land/:id/buy', 'user', async (ctx) => {
     const b = await ctx.body();
@@ -289,6 +290,9 @@ export function registerFarms(r: Router) {
       return prop;
     });
     await audit(ctx.user!.id, 'comprar_terra', 'properties', result.id, null, { listing: id }, ctx.ip);
+    // documentos da terra nova: matrícula (compra), CAR, CCIR e ITR
+    await issueMatricula(sql, result.id, 'compra').catch((e) => console.error('[matrícula]', e));
+    await ensureBaseDocuments(sql, ctx.user!.id).catch((e) => console.error('[documentos]', e));
     await notify({ orgId, kind: 'terra_comprada', severity: 'sucesso', title: 'Nova propriedade adquirida', link: '/fazenda' });
     return result;
   });

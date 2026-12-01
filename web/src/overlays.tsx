@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { PiArrowLeft, PiArrowRight, PiCompass, PiFileText, PiGear, PiList, PiQuestion, PiShieldCheck, PiSpeakerHigh,
   PiTruck, PiUsersThree, PiWarehouse, PiX, PiPlayFill, PiRadio, PiSteeringWheel } from 'react-icons/pi';
 import { youtubeEmbed } from '../../shared/video';
-import { api, DEMO, go, useApp, type Cargo } from './lib';
+import { api, API_BASE, DEMO, go, useApp, type Cargo } from './lib';
 import { chime, speak } from './voice';
 
 // ------------------------------------------------------------------------------------------ promoção de cargo
@@ -62,6 +62,11 @@ function stepsFor(painel: string, name: string, cargo?: Cargo): Step[] {
     { icon: <PiTruck />, title: 'Pegue um frete', text: <>Abra a <b>Central de fretes</b>, escolha um frete que sirva para a sua carreta e toque em <b>Reservar</b>. Você já começa com um caminhão cedido.</> },
     { icon: <PiSteeringWheel />, title: 'Fila do pátio e nota fiscal', text: <>No <b>Painel do motorista</b>, ao chegar na origem toque em <b>"Cheguei na origem — entrar na fila"</b>. A voz avisa a sua vez; cada caminhão leva de 2 a 3 minutos para carregar. No fim, assine a nota fiscal (fictícia).</> },
     { icon: <PiCompass />, title: 'GPS com voz', text: <>Toque em <b>Iniciar viagem no GPS</b>. A voz avisa onde virar e você pode desviar para <b>posto</b> ou <b>oficina</b> — depois o GPS volta para a rota.</> },
+  );
+  if (painel === 'produtor') s.push(
+    { icon: <span style={{ fontSize: 40 }}>🌾</span>, title: 'Sua fazenda', text: <>No seu painel, toque em <b>Criar minha fazenda</b>: você ganha uma área com o primeiro talhão, um silo, depósito, tanque de diesel, capital inicial em ONC e os documentos da fazenda.</> },
+    { icon: <PiTruck />, title: 'Plantar, colher e vender', text: <>Em <b>Talhões e lavouras</b> você prepara o solo, planta e colhe (precisa de máquinas: compre ou alugue na <b>Concessionária</b>). A colheita vai para o <b>silo</b>; venda em <b>Compras e vendas</b> e peça o <b>frete</b>.</> },
+    { icon: <PiFileText />, title: 'Terras, silos e documentos', text: <>Compre mais área em <b>Comprar terras</b> e construa silos no painel. Cada terra comprada gera matrícula, CAR, CCIR e ITR virtuais em <b>Documentos</b>.</> },
   );
   if (painel === 'patio') s.push({ icon: <PiWarehouse />, title: 'Seu painel do pátio', text: <>Ao entrar você vê as filas de carga e descarga de <b>todas as unidades</b>, com o tempo de cada caminhão. Toque no balão para mandar mensagem ao motorista.</> });
   if (painel === 'despacho') s.push({ icon: <PiTruck />, title: 'Seu painel de despacho', text: <>Ao entrar você vê <b>todas as cargas em andamento</b>, os <b>fretes abertos</b> e o pátio. Fale com qualquer motorista pelo balão de mensagem.</> });
@@ -140,7 +145,7 @@ export function VideoAd() {
     setBroken(false); setMuted(false);
     // Celulares só deixam tocar com som depois de um toque na página
     const active = (navigator as any).userActivation?.hasBeenActive ?? true;
-    setNeedTap(!active);
+    setNeedTap(!active && ad.kind !== 'imagem');
     setLeft(ad.skip_after_s ?? 0);
     api(`/api/announcements/${ad.id}/seen`, { body: {} }).catch(() => {});
     const t = setInterval(() => setLeft((n) => Math.max(0, n - 1)), 1000);
@@ -154,6 +159,7 @@ export function VideoAd() {
     v.play().catch(() => { v.muted = true; setMuted(true); v.play().catch(() => {}); });
   }, [ad?.id, needTap]);
   if (!ad) return null;
+  const src = typeof ad.url === 'string' && ad.url.startsWith('/') ? API_BASE + ad.url : ad.url;
   const close = () => {
     if (left > 0 && !broken) return;
     api(`/api/announcements/${ad.id}/seen`, { body: { closed: true } }).catch(() => {});
@@ -161,14 +167,17 @@ export function VideoAd() {
     setAd(null);
   };
   return (
-    <div className="ovl-back ad-ovl" role="dialog" aria-modal="true" aria-label={ad.title ?? 'Vídeo do administrador'}>
+    <div className="ovl-back ad-ovl" role="dialog" aria-modal="true" aria-label={ad.title ?? 'Anúncio do administrador'}>
       <div className="ad-card">
         <div className="ad-head">
           <span className="ad-tag">📣 ANÚNCIO</span>
           <b className="ad-title">{ad.title ?? 'Recado do administrador'}</b>
           <button className="ad-close" onClick={close} disabled={left > 0 && !broken} aria-label="Fechar vídeo">{left > 0 && !broken ? `${left}s` : <PiX />}</button>
         </div>
-        <div className="ad-video">
+        {ad.kind === 'imagem' ? (
+          <div className="ad-image">{broken ? <div className="ad-broken">Não foi possível carregar a imagem. Você já pode fechar.</div>
+            : <img src={src} alt={ad.title ?? 'Anúncio'} onError={() => setBroken(true)} />}</div>
+        ) : <div className="ad-video">
           {needTap ? (
             <button className="ad-tap" onClick={() => setNeedTap(false)} style={ad.kind === 'youtube' ? { backgroundImage: `url(https://i.ytimg.com/vi/${ad.video_id}/hqdefault.jpg)` } : undefined}>
               <span><PiPlayFill /> Toque para assistir com som</span>
@@ -178,12 +187,12 @@ export function VideoAd() {
           ) : broken ? (
             <div className="ad-broken">Não foi possível carregar este vídeo (o link pode ter expirado). Você já pode fechar.</div>
           ) : (
-            <video ref={vid} src={ad.url} playsInline controls autoPlay onError={() => setBroken(true)} />
+            <video ref={vid} src={src} playsInline controls autoPlay onError={() => setBroken(true)} />
           )}
           {muted && !needTap && ad.kind === 'video' && !broken && (
             <button className="ad-unmute" onClick={() => { const v = vid.current; if (v) { v.muted = false; v.play().catch(() => {}); } setMuted(false); }}><PiSpeakerHigh /> Ativar som</button>
           )}
-        </div>
+        </div>}
         {ad.message && <p className="ad-msg">{ad.message}</p>}
         <div className="tiny muted ad-foot">{ad.kind === 'youtube' ? <>Se o vídeo não começar sozinho, toque no ▶ do player. </> : null}{left > 0 && !broken ? `Você pode fechar em ${left}s.` : 'Pode fechar quando quiser.'}</div>
       </div>

@@ -85,7 +85,7 @@ afterAll(async () => {
 describe('cargos e painéis', () => {
   test('todos começam como Motorista (admin como Administrador) e veem o tutorial', async () => {
     const c = await api('/api/cargos', { as: 'motorista' });
-    expect(c.json.map((x: any) => x.code)).toEqual(['motorista', 'motorista_senior', 'operador_patio', 'despachante', 'moderador', 'gerente', 'administrador']);
+    expect(c.json.map((x: any) => x.code)).toEqual(['motorista', 'motorista_senior', 'operador_patio', 'produtor_rural', 'despachante', 'moderador', 'gerente', 'administrador']);
     const me = (await api('/api/me', { as: 'motorista' })).json;
     expect(me.cargo.code).toBe('motorista');
     expect(me.caps).toEqual([]);

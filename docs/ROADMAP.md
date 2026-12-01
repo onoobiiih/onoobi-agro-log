@@ -50,6 +50,7 @@ Legenda: ✅ implementado e testado · 🟡 parcial (o que falta está descrito)
 | GPS para todos os motoristas, com voz nas curvas, postos e oficinas, desvio e volta à rota | ✅ na malha simplificada do app |
 | Site pronto grátis, com opção paga para ficar sempre no ar (v0.2.2) | ✅ `render.yaml` (plano gratuito; troca de plano documentada), administrador e mundo base criados no primeiro início, cadastro de motorista com caminhão cedido, página *Minha conta*, app comprimido. Deploy dentro do Render: não testado aqui (sem acesso); estrutura simulada por `scripts/smoke-render.sh` |
 | Cargos com painéis, aviso de promoção, rádio PX novo com bipes, documentos de todos, vídeo-anúncio, tutorial, ajuda e contato (v0.3) | ✅ ver [CARGOS_RADIO_VIDEO_AJUDA.md](CARGOS_RADIO_VIDEO_AJUDA.md). Reprodução real de YouTube/Discord e bipe por link de sites reais: não testados aqui (sem internet) |
+| Produtor Rural com fazenda própria, silos, terras à venda e documentos da fazenda; anúncios com imagem e vídeo do celular (v0.4) | ✅ ver [CARGOS_RADIO_VIDEO_AJUDA.md](CARGOS_RADIO_VIDEO_AJUDA.md). Arquivos ficam no banco de dados (para muitos vídeos, a próxima fase é um armazenamento de arquivos à parte) |
 
 ## Próximas fases sugeridas
 

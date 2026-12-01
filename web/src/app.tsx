@@ -119,7 +119,8 @@ export function App() {
   const items = NAV.filter((n) => n.show(org, me.is_admin, isDriver, staff));
   const sections = [...new Set(items.map((i) => i.section))];
   const active = (to: string) => (to === '/' ? path === '/' : path.startsWith(to));
-  const bottom = (staff ? ['/', '/comunicacao', '/documentos', '/ajuda'] : isDriver && (!org || org.role === 'motorista') ? ['/motorista', '/gps', '/fretes', '/comunicacao'] : org?.type === 'fazenda' ? ['/', '/fazenda', '/fretes', '/carteira']
+  const bottom = (painel === 'produtor' ? (org?.type === 'fazenda' ? ['/', '/fazenda', '/silos', '/terras'] : ['/', '/fretes', '/comunicacao', '/ajuda'])
+    : staff ? ['/', '/comunicacao', '/documentos', '/ajuda'] : isDriver && (!org || org.role === 'motorista') ? ['/motorista', '/gps', '/fretes', '/comunicacao'] : org?.type === 'fazenda' ? ['/', '/fazenda', '/fretes', '/carteira']
     : org?.type === 'cooperativa' ? ['/', '/silos', '/fretes', '/carteira'] : org?.type === 'transportadora' ? ['/', '/transportadora', '/fretes', '/carteira']
     : ['/', '/fretes', isDriver ? '/motorista' : '/mercado', '/carteira']).map((to) => items.find((n) => n.to === to) ?? NAV.find((n) => n.to === to)!).filter(Boolean);
   const logout = () => { setToken(null); setMe(null); go('/login'); };
@@ -169,7 +170,7 @@ export function App() {
         <VideoAd />
       </div>
       <nav className="bottom-nav" aria-label="Navegação rápida">
-        {bottom.slice(0, 4).map((i) => <a key={i.to} href={`#${i.to}`} className={active(i.to) ? 'active' : ''}>{i.icon}<span>{({ 'Meu painel': 'Painel', 'Como usar e ajuda': 'Ajuda' } as Record<string, string>)[i.label] ?? i.label.split(' ')[0]}</span></a>)}
+        {bottom.slice(0, 4).map((i) => <a key={i.to} href={`#${i.to}`} className={active(i.to) ? 'active' : ''}>{i.icon}<span>{({ 'Meu painel': 'Painel', 'Como usar e ajuda': 'Ajuda', 'Compra de terras': 'Terras', 'Silos e armazéns': 'Silos' } as Record<string, string>)[i.label] ?? i.label.split(' ')[0]}</span></a>)}
         <a href="#" onClick={(e) => { e.preventDefault(); setMenu(true); }}><PiDotsThreeOutline /><span>Mais</span></a>
       </nav>
     </div>
