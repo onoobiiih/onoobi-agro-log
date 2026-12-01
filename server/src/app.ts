@@ -13,6 +13,7 @@ import { registerComms } from './routes/comms';
 import { publicContact, registerStaff } from './routes/staff';
 import { registerProdutor, serveMedia } from './routes/produtor';
 import { registerFarms } from './routes/farms';
+import { registerAgro } from './routes/agro';
 import { registerFinance } from './routes/finance';
 import { setting } from './settings';
 import { registerFleet } from './routes/fleet';
@@ -47,6 +48,7 @@ export function buildRouter() {
   registerComms(r);
   registerStaff(r);
   registerProdutor(r);
+  registerAgro(r);
   return r;
 }
 

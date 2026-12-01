@@ -13,6 +13,7 @@ import { registerStock } from '../server/src/routes/stock';
 import { registerTelemetry } from '../server/src/routes/telemetry';
 import { registerStaff } from '../server/src/routes/staff';
 import { registerProdutor } from '../server/src/routes/produtor';
+import { registerAgro } from '../server/src/routes/agro';
 
 const ACCESS: Record<string, string> = { public: 'pública', user: 'usuário', admin: 'admin' };
 const sections: [string, (r: Router) => void][] = [
@@ -23,6 +24,7 @@ const sections: [string, (r: Router) => void][] = [
   ['Pátio, GPS, copiloto e documentos', registerPatio], ['Comunicação: chat e rádio PX', registerComms],
   ['Cargos, painéis, documentos de todos, vídeo-anúncio e ajuda (v0.3)', registerStaff],
   ['Produtor Rural e arquivos dos anúncios (v0.4)', registerProdutor],
+  ['Agronegócio: monitoramento agronômico, imóveis rurais e arrendamento (v0.5)', registerAgro],
 ];
 let out = `# API REST
 

@@ -1,12 +1,14 @@
 // Processamento contínuo da simulação. Roda em ciclos curtos (padrão 5 s) e usa um
 // advisory lock do Postgres: se houver mais de uma instância do servidor, só uma processa.
 import { cleanupRadio } from './routes/comms';
+import { processLeases } from './routes/agro';
 import { processTrips } from './services/trips';
 import { processYard } from './services/yard';
 import { sql, num, type Db } from './db';
 import { Outbox } from './notify';
 import { publish } from './realtime';
 import { allSettings } from './settings';
+import { namedProblems, PROBLEM_BY_CODE } from '../../shared/agro-problems';
 import { cropKc, dailyGdd, dayOfYear, et0Hargreaves, expectedYield, soilWaterStep, stageFor, waterStress } from './engine/agro';
 import { nextPrice, realToOncIndex } from './engine/economy';
 import { wearAfterHours } from './engine/operations';
@@ -38,6 +40,7 @@ export async function tick(outbox = new Outbox()): Promise<TickResult> {
   await runStep('lavouras', () => processCrops(result.simHours, result.simNow, realMode, outbox));
   await runStep('indústria', () => processIndustry(result.simHours, outbox));
   await runStep('manutenção', () => processMaintenance(outbox));
+  await runStep('arrendamentos', () => processLeases(result.simNow));
   if (result.newDay) {
     await runStep('mercado', () => processMarket(Math.max(1, result.simHours / 24), outbox));
     await runStep('rotinas diárias', () => dailyRoutines(result.simNow, realMode, outbox));
@@ -58,7 +61,7 @@ async function processOperations(hours: number, simNow: Date, realMode: boolean,
   const ops = await sql`
     SELECT o.*, o.area_total_ha::float8 AS total, o.area_done_ha::float8 AS done, o.rate_ha_h::float8 AS rate, o.fuel_lph::float8 AS lph,
            ot.name AS op_name, ot.max_rain_mm_h::float8 AS max_rain, ot.max_wind_kmh::float8 AS max_wind, ot.effects, ot.to_state,
-           f.name AS field_name, f.property_id, p.org_id, p.lat::float8 AS lat, p.lon::float8 AS lon
+           f.name AS field_name, f.property_id, COALESCE(p.tenant_org_id, p.org_id) AS org_id, p.lat::float8 AS lat, p.lon::float8 AS lon
       FROM field_operations o JOIN operation_types ot ON ot.code = o.op_code JOIN fields f ON f.id = o.field_id
       JOIN properties p ON p.id = f.property_id
      WHERE o.status IN ('em_andamento','pausada_clima','aguardando_insumo')`;
@@ -241,8 +244,8 @@ async function processCrops(hours: number, simNow: Date, realMode: boolean, outb
            cr.name AS crop, cr.t_base_c::float8 AS tb, cr.t_opt_c::float8 AS topt, cr.t_max_c::float8 AS tmax, cr.gdd_maturity::float8 AS gddm,
            cr.drought_tolerance::float8 AS dt, cr.yield_ref_t_ha::float8 AS yref, cr.season,
            f.name AS field_name, f.state, f.soil_type, f.soil_moisture_pct::float8 AS sm, f.fertility::float8 AS fert, f.ph::float8 AS ph,
-           f.compaction::float8 AS comp, f.weeds::float8 AS weeds, f.pests::float8 AS pests, f.diseases::float8 AS dis,
-           p.org_id, p.lat::float8 AS lat, p.lon::float8 AS lon
+           f.compaction::float8 AS comp, f.weeds::float8 AS weeds, f.pests::float8 AS pests, f.diseases::float8 AS dis, f.problems AS prev_problems, cr.code AS crop_code,
+           COALESCE(p.tenant_org_id, p.org_id) AS org_id, p.lat::float8 AS lat, p.lon::float8 AS lon
       FROM plantings pl JOIN crops cr ON cr.id = pl.crop_id JOIN fields f ON f.id = pl.field_id JOIN properties p ON p.id = f.property_id
      WHERE pl.status = 'ativa'`;
   for (const r of rows) {
@@ -274,23 +277,39 @@ async function processCrops(hours: number, simNow: Date, realMode: boolean, outb
     await sql`UPDATE plantings SET gdd = ${gdd}, water_stress_acc = ${wsa}, days_elapsed = ${de}, progress_pct = ${progressPct}, stage = ${st.stage},
               expected_yield_t_ha = ${y.tHa}, yield_factors = ${y.fatores}::jsonb, last_weather = ${lastW ?? {}}::jsonb WHERE id = ${r.id}`;
     const newFieldState = GROWING_STATES.includes(r.state) ? st.fieldState : r.state;
-    await sql`UPDATE fields SET soil_moisture_pct = ${sm}, weeds = ${weeds}, pests = ${pests}, diseases = ${dis}, state = ${newFieldState}::field_state WHERE id = ${r.field_id}`;
+    // pragas, doenças e daninhas com nome (repartindo os níveis do talhão conforme a cultura e o clima)
+    const problems = namedProblems(r.field_id, r.crop_code, { weeds, pests, diseases: dis }, { rain_mm: lastW?.rain_mm ?? 0, tmax: lastW?.tmax ?? 28, tmin: lastW?.tmin ?? 18 }, progressPct / 100);
+    await sql`UPDATE fields SET soil_moisture_pct = ${sm}, weeds = ${weeds}, pests = ${pests}, diseases = ${dis}, state = ${newFieldState}::field_state,
+              problems = ${problems}::jsonb WHERE id = ${r.field_id}`;
+    alertProblems(outbox, r.org_id, r.field_id, r.field_name, r.prev_problems ?? [], problems, de);
     if (progressPct >= 100 && r.prog < 100) {
       outbox.add({ orgId: r.org_id, kind: 'pronta_colheita', severity: 'sucesso', title: `Sua plantação de ${r.crop} está pronta para colheita`,
                    body: `${r.field_name} · produtividade prevista ${y.tHa} t/ha (estimativa)`, link: '/fazenda', dedupeKey: `pronta:${r.id}:${simNow.getUTCFullYear()}` });
     }
-    if (pests > 60 && r.pests <= 60) outbox.add({ orgId: r.org_id, kind: 'pragas', severity: 'alerta', title: `Pressão de pragas alta em ${r.field_name}`, body: 'Considere aplicar inseticida.', dedupeKey: `pragas:${r.id}:${Math.floor(de / 15)}` });
-    if (dis > 60 && r.dis <= 60) outbox.add({ orgId: r.org_id, kind: 'doencas', severity: 'alerta', title: `Risco de doenças em ${r.field_name}`, body: 'Considere aplicar fungicida.', dedupeKey: `doencas:${r.id}:${Math.floor(de / 15)}` });
+    // (alertas de pragas/doenças agora saem com o nome do problema — ver alertProblems)
   }
   // Talhões sem cultura: só o balanço hídrico (evaporação do solo descoberto)
   const fallow = await sql`
-    SELECT f.id, f.soil_type, f.soil_moisture_pct::float8 AS sm, p.lat::float8 AS lat, p.lon::float8 AS lon FROM fields f JOIN properties p ON p.id = f.property_id
+    SELECT f.id, f.soil_type, f.soil_moisture_pct::float8 AS sm, f.weeds::float8 AS weeds, p.lat::float8 AS lat, p.lon::float8 AS lon FROM fields f JOIN properties p ON p.id = f.property_id
      WHERE NOT EXISTS (SELECT 1 FROM plantings pl WHERE pl.field_id = f.id AND pl.status = 'ativa')`;
   for (const f of fallow) {
     const w = await dayWeatherFor(f.lat, f.lon, simNow, realMode);
     const et = et0Hargreaves(w.tmin, w.tmax, f.lat, dayOfYear(simNow)) * 0.3;
     const sm = soilWaterStep(f.sm, w.rain_mm * Math.min(1, days), et * Math.min(1, days), f.soil_type);
-    await sql`UPDATE fields SET soil_moisture_pct = ${sm} WHERE id = ${f.id}`;
+    const problems = namedProblems(f.id, null, { weeds: f.weeds, pests: 0, diseases: 0 }, w);
+    await sql`UPDATE fields SET soil_moisture_pct = ${sm}, problems = ${problems}::jsonb WHERE id = ${f.id}`;
+  }
+}
+
+/** Alerta quando uma praga/doença/daninha com nome passa de 50 (nível de dano) no talhão. */
+function alertProblems(outbox: Outbox, orgId: string, fieldId: string, fieldName: string, prev: { code: string; nivel: number }[], now: { code: string; nivel: number }[], day: number) {
+  const before = new Map(prev.map((p) => [p.code, p.nivel]));
+  for (const p of now) {
+    if (p.nivel < 50 || (before.get(p.code) ?? 0) >= 50) continue;
+    const info = PROBLEM_BY_CODE[p.code];
+    if (!info) continue;
+    outbox.add({ orgId, kind: 'praga_doenca', severity: 'alerta', title: `${info.name} em ${fieldName} (nível ${p.nivel})`,
+      body: `${info.damage} Manejo: ${info.control.note}`, link: '/fazenda/monitoramento', dedupeKey: `prob:${fieldId}:${p.code}:${Math.floor(day / 10)}` });
   }
 }
 

@@ -22,7 +22,7 @@ async function fieldContext(fieldId: string) {
   const [f] = await sql`
     SELECT f.*, f.area_ha::float8, f.fertility::float8, f.compaction::float8, f.soil_moisture_pct::float8, f.ph::float8,
            f.organic_matter_pct::float8, f.n_kg_ha::float8, f.p_mg_dm3::float8, f.k_mg_dm3::float8, f.pests::float8,
-           f.diseases::float8, f.weeds::float8, p.org_id, p.name AS property_name, p.lat::float8, p.lon::float8, c.uf, c.name AS city
+           f.diseases::float8, f.weeds::float8, COALESCE(p.tenant_org_id, p.org_id) AS org_id, p.name AS property_name, p.lat::float8, p.lon::float8, c.uf, c.name AS city
       FROM fields f JOIN properties p ON p.id = f.property_id JOIN cities c ON c.id = p.city_id WHERE f.id = ${fieldId}`;
   if (!f) throw notFound('Talhão não encontrado');
   return f;
@@ -133,29 +133,45 @@ export function registerFarms(r: Router) {
     const orgId = v.uuid(ctx.params.orgId, 'fazenda');
     await requireOrg(ctx.user, orgId);
     const properties = await sql`
-      SELECT p.id, p.name, p.lat::float8, p.lon::float8, p.width_m::float8, p.height_m::float8, c.name AS city, c.uf, c.id AS city_id
-        FROM properties p JOIN cities c ON c.id = p.city_id WHERE p.org_id = ${orgId} ORDER BY p.name`;
+      SELECT p.id, p.name, p.lat::float8, p.lon::float8, p.width_m::float8, p.height_m::float8, c.name AS city, c.uf, c.id AS city_id,
+             p.org_id AS owner_org_id, p.tenant_org_id, ot.name AS tenant_name, oo.name AS owner_name,
+             CASE WHEN p.tenant_org_id IS NULL THEN 'propria' WHEN p.tenant_org_id = ${orgId} THEN 'arrendada_de_terceiro' ELSE 'arrendada_a_terceiro' END AS posse
+        FROM properties p JOIN cities c ON c.id = p.city_id LEFT JOIN organizations ot ON ot.id = p.tenant_org_id JOIN organizations oo ON oo.id = p.org_id
+       WHERE p.org_id = ${orgId} OR p.tenant_org_id = ${orgId} ORDER BY (p.tenant_org_id IS NOT NULL AND p.tenant_org_id <> ${orgId}), p.name`;
     const fields = await sql`
       SELECT f.id, f.property_id, f.name, f.polygon, f.area_ha::float8, f.state, f.soil_type, f.fertility::float8, f.soil_moisture_pct::float8,
-             f.weeds::float8, f.pests::float8, f.diseases::float8, f.ph::float8, f.compaction::float8, f.management,
+             f.weeds::float8, f.pests::float8, f.diseases::float8, f.ph::float8, f.compaction::float8, f.management, f.problems,
+             f.n_kg_ha::float8, f.p_mg_dm3::float8, f.k_mg_dm3::float8, f.organic_matter_pct::float8,
              (SELECT to_jsonb(x) FROM (SELECT pl.id, cr.name AS crop, cr.code AS crop_code, pl.stage, pl.progress_pct::float8,
                      pl.expected_yield_t_ha::float8, pl.sown_sim, pl.in_window FROM plantings pl JOIN crops cr ON cr.id = pl.crop_id
                     WHERE pl.field_id = f.id AND pl.status = 'ativa') x) AS planting,
              (SELECT to_jsonb(x) FROM (SELECT o.id, o.op_code, ot.name AS op_name, o.status, o.status_reason, o.area_total_ha::float8,
-                     o.area_done_ha::float8, o.rate_ha_h::float8, o.fuel_lph::float8, o.fuel_used_l::float8, o.started_sim, o.eta_sim,
+                     o.area_done_ha::float8, o.rate_ha_h::float8, o.fuel_lph::float8, o.fuel_used_l::float8, o.started_sim, o.eta_sim, o.cost_cents::float8 AS cost_cents, o.hours_worked::float8 AS hours_worked,
                      o.pattern_seed, mm.model AS machine, mm.category AS machine_category, mm.brand AS machine_brand,
                      COALESCE(im.work_width_m, mm.work_width_m)::float8 AS swath_m, im.model AS implement
                     FROM field_operations o JOIN operation_types ot ON ot.code = o.op_code
                     LEFT JOIN machines m ON m.id = o.machine_id LEFT JOIN machine_models mm ON mm.id = m.model_id
                     LEFT JOIN machines i ON i.id = o.implement_id LEFT JOIN machine_models im ON im.id = i.model_id
                    WHERE o.field_id = f.id AND o.status IN ('em_andamento','pausada_clima','aguardando_insumo')) x) AS operation
-        FROM fields f JOIN properties p ON p.id = f.property_id WHERE p.org_id = ${orgId} ORDER BY f.name`;
+        FROM fields f JOIN properties p ON p.id = f.property_id WHERE p.org_id = ${orgId} OR p.tenant_org_id = ${orgId} ORDER BY f.name`;
     const machines = await sql`
       SELECT m.id, m.nickname, m.status, m.condition_pct::float8, m.hour_meter::float8, m.hours_since_service::float8, m.ownership,
              m.rented_until_sim, ${MODEL_COLS}
         FROM machines m JOIN machine_models mm ON mm.id = m.model_id WHERE m.org_id = ${orgId} ORDER BY mm.category, mm.model`;
     const [sim] = await sql`SELECT sim_now, time_scale::float8, paused FROM sim_clock`;
-    return { properties, fields, machines, clock: sim };
+    // Para a cena animada: silos/armazéns da fazenda (nível de enchimento) e caminhões chegando/saindo
+    const facilities = await sql`
+      SELECT f.id, f.name, f.type::text AS type, f.capacity::float8, f.capacity_unit, facility_usage(f.id)::float8 AS used
+        FROM facilities f WHERE f.org_id = ${orgId} AND f.type IN ('silo','armazem','deposito_insumos','tanque_diesel') ORDER BY f.type, f.name`;
+    const loads = await sql`
+      SELECT l.id, l.code, l.status::text AS status, v.plate, v.trailer_type::text AS trailer, l.updated_at,
+             (fo.org_id = ${orgId}) AS saindo, p.name AS product
+        FROM freight_loads l JOIN freight_orders o ON o.id = l.order_id JOIN products p ON p.id = o.product_id
+        JOIN facilities fo ON fo.id = o.origin_facility_id JOIN facilities fd ON fd.id = o.destination_facility_id JOIN vehicles v ON v.id = l.vehicle_id
+       WHERE (fo.org_id = ${orgId} OR fd.org_id = ${orgId})
+         AND (l.status NOT IN ('entregue','cancelado') OR l.updated_at > now() - interval '20 minutes')
+       ORDER BY l.updated_at DESC LIMIT 12`;
+    return { properties, fields, machines, clock: sim, facilities, loads };
   });
 
   r.get('/api/fields/:id', 'user', async (ctx) => {
@@ -220,7 +236,7 @@ export function registerFarms(r: Router) {
 
   r.post('/api/operations/:id/cancel', 'user', async (ctx) => {
     const id = v.uuid(ctx.params.id, 'operação');
-    const [o] = await sql`SELECT o.*, p.org_id FROM field_operations o JOIN fields f ON f.id = o.field_id JOIN properties p ON p.id = f.property_id
+    const [o] = await sql`SELECT o.*, COALESCE(p.tenant_org_id, p.org_id) AS org_id FROM field_operations o JOIN fields f ON f.id = o.field_id JOIN properties p ON p.id = f.property_id
                            WHERE o.id = ${id} AND o.status IN ('em_andamento','pausada_clima','aguardando_insumo')`;
     if (!o) throw notFound('Operação ativa não encontrada');
     await requireOrg(ctx.user, o.org_id, 'operador');
@@ -250,7 +266,7 @@ export function registerFarms(r: Router) {
 
   r.post('/api/properties/:id/fields', 'user', async (ctx) => {
     const propId = v.uuid(ctx.params.id, 'propriedade');
-    const [p] = await sql`SELECT org_id FROM properties WHERE id = ${propId}`;
+    const [p] = await sql`SELECT COALESCE(tenant_org_id, org_id) AS org_id FROM properties WHERE id = ${propId}`;
     if (!p) throw notFound();
     await requireOrg(ctx.user, p.org_id, 'gestor');
     const b = await ctx.body();

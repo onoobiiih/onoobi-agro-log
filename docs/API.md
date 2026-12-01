@@ -269,3 +269,19 @@ Ingestão de telemetria: `POST /api/connect/ingest` com cabeçalhos `x-onoobi-de
 | GET | `/api/admin/media` | admin |
 | DELETE | `/api/admin/media/:id` | admin |
 | POST | `/api/land/refresh` | usuário |
+
+
+## Agronegócio: monitoramento agronômico, imóveis rurais e arrendamento (v0.5)
+
+| Método | Rota | Acesso |
+|---|---|---|
+| GET | `/api/farms/:orgId/agronomia` | usuário |
+| GET | `/api/properties/:id/ficha` | usuário |
+| GET | `/api/imoveis` | usuário |
+| POST | `/api/imoveis` | usuário |
+| DELETE | `/api/imoveis/:id` | usuário |
+| POST | `/api/imoveis/:id/comprar` | usuário |
+| POST | `/api/imoveis/:id/arrendar` | usuário |
+| GET | `/api/arrendamentos` | usuário |
+| POST | `/api/arrendamentos/:id/encerrar` | usuário |
+| POST | `/api/properties/:id/vender-banco` | usuário |

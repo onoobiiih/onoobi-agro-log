@@ -8,6 +8,8 @@ Cooperativas, fazendas, transportadoras, indústrias e motoristas participam de 
 
 > **Publicar para a sua equipe, grátis:** veja [Publicar grátis (Render)](#publicar-grátis-render) — um clique cria o site e o banco; depois, se quiser o site sempre no ar, troca-se o plano (≈ US$ 13/mês).
 >
+> **v0.5 — AGRIBUSINESS EXPANSION** — fazenda em **2,5D animada** (máquinas trabalhando, clima, dia/noite, silos e caminhões reais), **pragas, doenças e daninhas com nome** com mapa de focos e assistente agronômico, **mercado imobiliário rural** (vender, comprar, arrendar, vender ao banco) e ficha da propriedade (veja [docs/EXPANSAO_AGRONEGOCIO.md](docs/EXPANSAO_AGRONEGOCIO.md)).
+>
 > **v0.4** — cargo **Produtor Rural** com fazenda própria (área, silo, capital inicial, construir silos, comprar terras e documentos da fazenda) e anúncios com **imagem** e **vídeo enviado do celular**.
 >
 > **v0.3** — cargos com painéis próprios e aviso de promoção, rádio PX com cara de rádio e bipes personalizados, documentos de todos para a administração, vídeo-anúncio para todos, tutorial, “Como usar”, Ajuda IA e contato do suporte (veja [Novidades da v0.3](#novidades-da-v03)).
@@ -28,6 +30,16 @@ Cooperativas, fazendas, transportadoras, indústrias e motoristas participam de 
 ### Primeira versão funcional (seção 33 do documento)
 
 ✅ Login · ✅ Painel administrativo · ✅ Painel da cooperativa · ✅ Painel da fazenda · ✅ Painel da transportadora · ✅ Painel do motorista · ✅ Central de fretes · ✅ Silos (gráficos animados, secagem, limpeza, classificação, aeração, deterioração) · ✅ Estoque · ✅ Carteira ONOOBI COINS e ONOOBI BANK · ✅ Mercado agrícola (preços virtuais + cotações cadastradas/importadas com fonte) · ✅ Mapa de talhões (desenho e edição) · ✅ Loja de máquinas (compra, financiamento, aluguel, frete de equipamento) · ✅ Operações agrícolas animadas pelo progresso real · ✅ Integração meteorológica (Open-Meteo real quando o tempo é real; simulada e rotulada quando acelerado) · ✅ Telemetria inicial (plugin + CONNECT + validação de entregas) · ✅ Produção industrial · ✅ Notificações (tempo real, sistema do aparelho e Discord por webhook)
+
+## Novidades da v0.5 — Agribusiness Expansion
+
+![Cena 2,5D da fazenda, monitoramento com mapa de focos e ficha da propriedade](docs/img/v05-agronegocio.png)
+
+- ✅ **Fazenda visual 2,5D:** talhões, lavouras crescendo, máquinas nas linhas da operação, colheita progressiva com carreta e caminhão, silos com o nível real, caminhões das cargas reais, chuva, tempestade, neblina, seca e dia/noite. Qualidade alta, baixa ou parada.
+- ✅ **Monitoramento agronômico:** 21 pragas, doenças e daninhas com nome, alertas, mapa de focos por talhão, solo e recomendações com custo; o botão *Iniciar* abre a operação certa. Nova operação de capina mecânica.
+- ✅ **Terras e imóveis:** venda entre jogadores (2% de corretagem, matrícula nova), arrendamento com cobrança automática e rescisão por falta de saldo, venda ao ONOOBI BANK e ficha completa da propriedade.
+
+O que já existia, o que entrou agora e as próximas etapas das 26 seções: [docs/EXPANSAO_AGRONEGOCIO.md](docs/EXPANSAO_AGRONEGOCIO.md).
 
 ## Novidades da v0.3
 
@@ -125,7 +137,7 @@ Ao aceitar no jogo um trabalho compatível com o frete reservado, o caminhão en
 
 ```bash
 ./database/tests/run.sh                 # regras do banco: dinheiro, silos, fretes (SQL)
-cd server && bun test --isolate        # cálculos (30) + GPS/documentos (9) + API com Postgres real (21) + v0.3: cargos, bipes, vídeo, ajuda (11) + v0.4: produtor, arquivos (6)
+cd server && bun test --isolate        # cálculos (30) + GPS/documentos (9) + API com Postgres real (21) + v0.3: cargos, bipes, vídeo, ajuda (11) + v0.4: produtor, arquivos (6) + v0.5: pragas, assistente, imóveis, arrendamento (12)
 SCS_SDK_INCLUDE=/caminho/scs_sdk/include ./scripts/e2e-telemetria.sh   # jogo falso → plugin → CONNECT → fila → nota → descarga → pagamento
 ./scripts/smoke-render.sh               # simula o primeiro início no Render: banco vazio, produção, admin, mundo base, cadastro
 ```

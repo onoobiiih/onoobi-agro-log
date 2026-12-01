@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { PiBarn, PiMapTrifold, PiStorefront, PiWrench } from 'react-icons/pi';
-import { api, fmt, label, newKey, useAction, useApi, useApp } from '../lib';
+import { api, fmt, label, newKey, useAction, useApi, useApp, useRoute } from '../lib';
+import { MyProperties, RealEstateMarket } from './agronomy';
 import { Alert, Badge, Bar, Card, Empty, Field, Loading, Modal, Tabs } from '../ui';
 
 const CATS: Record<string, string> = {
   trator: 'Tratores', colheitadeira: 'Colheitadeiras', plataforma: 'Plataformas de colheita', plantadeira: 'Plantadeiras', semeadora: 'Semeadoras',
   pulverizador_autopropelido: 'Pulverizadores autopropelidos', pulverizador_arrasto: 'Pulverizadores de arrasto', distribuidor_fertilizante: 'Distribuidores de fertilizante',
   distribuidor_calcario: 'Distribuidores de calcário', subsolador: 'Subsoladores', grade: 'Grades', arado: 'Arados', carreta_graneleira: 'Carretas graneleiras',
-  irrigacao: 'Irrigação', drone: 'Drones agrícolas', caminhao_agricola: 'Caminhões agrícolas',
+  irrigacao: 'Irrigação', drone: 'Drones agrícolas', caminhao_agricola: 'Caminhões agrícolas', cultivador: 'Cultivadores',
 };
 
 export function GaragePage() {
@@ -109,13 +110,25 @@ function BuyMachine({ model, orgId, onClose }: { model: any; orgId: string; onCl
 }
 
 export function LandPage() {
+  const { query } = useRoute();
+  const [tab, setTab] = useState(query.get('aba') ?? 'sistema');
+  return (
+    <div className="stack" style={{ gap: 16 }}>
+      <div className="page-head"><div><h1><PiMapTrifold /> Terras e imóveis rurais</h1><p>Compre áreas novas do sistema, negocie propriedades com outros jogadores (venda ou arrendamento) e acompanhe os seus contratos. Tudo em ONC, a moeda virtual do jogo.</p></div></div>
+      <Tabs tabs={[['sistema', 'Terras novas'], ['jogadores', 'Mercado de imóveis'], ['minhas', 'Minhas']]} value={tab} onChange={setTab} />
+      {tab === 'sistema' ? <SystemLand /> : tab === 'jogadores' ? <RealEstateMarket /> : <MyProperties />}
+    </div>
+  );
+}
+
+function SystemLand() {
   const { org, me } = useApp();
   const { data, reload } = useApi<any[]>('/api/land/listings');
   const { run, busy } = useAction();
   if (!data) return <Loading />;
   return (
     <div className="stack" style={{ gap: 16 }}>
-      <div className="page-head"><div><h1><PiMapTrifold /> Compra de terras</h1><p>Áreas em diferentes regiões do Brasil. Cada compra cria uma propriedade com o primeiro talhão desenhado e os documentos da terra (matrícula, CAR, CCIR, ITR). Preços em ONC, a moeda virtual do jogo.</p></div></div>
+      <div className="small muted">Áreas em diferentes regiões do Brasil. Cada compra cria uma propriedade com o primeiro talhão desenhado e os documentos da terra (matrícula, CAR, CCIR, ITR).</div>
       {org?.type !== 'fazenda' && <Alert kind="info">Para comprar terras você precisa de uma fazenda. {me?.cargo?.painel === 'produtor' ? <>Crie a sua no <a href="#/">seu painel</a>.</> : 'Peça ao administrador o cargo de Produtor Rural ou o vínculo com uma fazenda.'}</Alert>}
       {org?.type === 'fazenda' && <div className="small muted">Saldo disponível para comprar: veja em <a href="#/">seu painel</a> ou na <a href="#/carteira">Carteira</a>.</div>}
       {!data.length ? <Empty text="Nenhuma área à venda." /> : (

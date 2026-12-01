@@ -30,7 +30,7 @@ export async function issueMatricula(db: Db, propertyId: string, origem: 'compra
   await issueDocument(db, {
     body: buildMatricula({ id: p.id, name: p.name, owner: p.owner, owner_reg: fakeReg(p.org_id, 'PJ'), city: p.city, uf: p.uf, area_ha: p.area,
       since: p.created_at.toISOString(), price_onc: p.price / 100, origem, seller }),
-    ownerOrg: p.org_id, viewerOrgs: [p.org_id], refType: 'property', refId: p.id, dedupe: `property:${p.id}:matricula`,
+    ownerOrg: p.org_id, viewerOrgs: [p.org_id], refType: 'property', refId: p.id, dedupe: origem === "cessao" ? `property:${p.id}:matricula` : `property:${p.id}:matricula:${p.org_id}`,
   });
 }
 

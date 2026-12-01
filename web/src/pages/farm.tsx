@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { PiCloudRain, PiPencilSimple, PiPlant, PiPlay, PiStop, PiTractor, PiWarning } from 'react-icons/pi';
-import { api, fmt, label, useAction, useApi, useApp } from '../lib';
-import { FarmMap, STATE_COLORS } from '../maps';
+import { PiBug, PiCloudRain, PiHouseLine, PiPencilSimple, PiPlant, PiPlay, PiStop, PiTractor, PiWarning } from 'react-icons/pi';
+import { api, fmt, go, label, useAction, useApi, useApp, useRoute } from '../lib';
+import { STATE_COLORS } from '../maps';
+import { FarmScene, localHour, sceneQuality, sceneWeather, type Quality } from '../farmscene';
 import { Alert, Badge, Bar, Card, Empty, Field, Kv, Loading } from '../ui';
+import { PROBLEM_BY_CODE } from '../../../shared/agro-problems';
+import { ProblemChips } from './agronomy';
 
-function OperationForm({ field, machines, opTypes, crops, onDone }: { field: any; machines: any[]; opTypes: any[]; crops: any[]; onDone: () => void }) {
+function OperationForm({ field, machines, opTypes, crops, onDone, initialOp }: { field: any; machines: any[]; opTypes: any[]; crops: any[]; onDone: () => void; initialOp?: string | null }) {
   const { run, busy } = useAction();
   const { data: products } = useApi<any[]>('/api/products');
   const allowed = opTypes.filter((o) => o.from_states.includes(field.state) && (!o.requires_planting || field.planting));
-  const [f, setF] = useState({ op_code: allowed[0]?.code ?? '', machine_id: '', implement_id: '', crop_code: '', product_code: '', dose: '' });
+  const [f, setF] = useState({ op_code: (allowed.find((o) => o.code === initialOp) ?? allowed[0])?.code ?? '', machine_id: '', implement_id: '', crop_code: '', product_code: '', dose: '' });
   const [prev, setPrev] = useState<any>(null);
   const op = opTypes.find((o) => o.code === f.op_code);
   const powers = machines.filter((m) => op && op.power_categories.includes(m.category));
@@ -110,28 +113,95 @@ function WeatherMini({ propertyId }: { propertyId: string }) {
   );
 }
 
+/** Cena 2,5D + controles de qualidade gráfica, mapa de focos e (para administradores) prévia de clima/hora. */
+function SceneCard({ property, data, sel, setSel, clock }: { property: any; data: any; sel: string | null; setSel: (id: string) => void; clock: any }) {
+  const { me } = useApp();
+  const { query } = useRoute();
+  const { data: w } = useApi<any>(`/api/weather/property/${property.id}`, [property.id]);
+  const [q, setQ] = useState<Quality>(sceneQuality.get());
+  const [heat, setHeat] = useState(false);
+  const [force, setForce] = useState<string | null>(query.get('clima'));
+  const [hora, setHora] = useState<number | null>(query.get('hora') != null ? Number(query.get('hora')) : null);
+  const qs = query.toString();
+  useEffect(() => { setForce(query.get('clima')); setHora(query.get('hora') != null ? Number(query.get('hora')) : null); }, [qs]);
+  const fields = data.fields.filter((f: any) => f.property_id === property.id);
+  const avg = fields.length ? fields.reduce((s: number, f: any) => s + Number(f.soil_moisture_pct ?? 50), 0) / fields.length : null;
+  const wx = sceneWeather(w, avg, force);
+  const h = hora ?? localHour(clock?.sim_now);
+  return (
+    <Card className="scene-card">
+      <div className="scene-bar">
+        <span className="badge">{wx.label} · {String(Math.floor(h)).padStart(2, '0')}h{force || hora != null ? ' (prévia)' : ''}</span>
+        {w && !force && <span className="tiny muted">{w.kind === 'real' ? 'clima real (Open-Meteo)' : 'clima simulado'}</span>}
+        <div className="grow" />
+        <label className="scene-toggle"><input type="checkbox" checked={heat} onChange={(e) => setHeat(e.target.checked)} /> mapa de focos</label>
+        <select className="input sm" value={q} aria-label="Qualidade gráfica" onChange={(e) => { const v = e.target.value as Quality; setQ(v); sceneQuality.set(v); }}>
+          <option value="alta">Gráficos: alta</option><option value="baixa">Gráficos: leve</option><option value="parada">Sem animação</option>
+        </select>
+      </div>
+      <FarmScene property={property} fields={data.fields} facilities={data.facilities} machines={data.machines} loads={data.loads} weather={w} clock={clock}
+        selectedId={sel} onSelect={setSel} quality={q} force={force} hourOverride={hora} heat={heat} />
+      {heat && <div className="legend" style={{ marginTop: 6 }}><span><i style={{ background: '#2e7d32' }} />plantas daninhas</span><span><i style={{ background: '#c0392b' }} />doenças</span><span><i style={{ background: '#6a1b9a' }} />pragas</span>
+        <span className="tiny muted">focos distribuídos a partir do nível medido em cada talhão</span></div>}
+      {me?.is_admin && (
+        <div className="scene-bar" style={{ marginTop: 8 }}>
+          <span className="tiny muted">Prévia (só administrador):</span>
+          <select className="input sm" value={force ?? ''} onChange={(e) => setForce(e.target.value || null)} aria-label="Prévia de clima">
+            <option value="">clima registrado</option>{['sol', 'chuva', 'tempestade', 'neblina', 'vento', 'seca'].map((c) => <option key={c} value={c}>{c}</option>)}</select>
+          <select className="input sm" value={hora ?? ''} onChange={(e) => setHora(e.target.value === '' ? null : Number(e.target.value))} aria-label="Prévia de hora">
+            <option value="">hora do jogo</option>{[6, 9, 12, 15, 18, 21, 0].map((x) => <option key={x} value={x}>{x}h</option>)}</select>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function OpStats({ op, clock }: { op: any; clock: any }) {
+  const pct = (op.area_done_ha / op.area_total_ha) * 100;
+  const leftSim = op.eta_sim && clock?.sim_now ? new Date(op.eta_sim).getTime() - new Date(clock.sim_now).getTime() : null;
+  const leftReal = leftSim != null && clock?.time_scale ? leftSim / clock.time_scale : null;
+  const dur = (ms: number) => (ms <= 0 ? 'concluindo' : ms < 3_600_000 ? `${Math.ceil(ms / 60_000)} min` : `${Math.floor(ms / 3_600_000)} h ${Math.round((ms % 3_600_000) / 60_000)} min`);
+  return (
+    <div className="op-stats">
+      <div><small>Concluído</small><b>{fmt.pct(pct, 0)}</b></div>
+      <div><small>Tempo restante</small><b>{leftReal == null ? '—' : dur(leftReal)}</b>{clock?.time_scale > 1 && leftSim != null && <span className="tiny muted">{dur(leftSim)} no jogo</span>}</div>
+      <div><small>Área trabalhada</small><b>{fmt.n(op.area_done_ha, 1)} de {fmt.n(op.area_total_ha, 1)} ha</b></div>
+      <div><small>Diesel</small><b>{fmt.n(op.fuel_used_l)} L</b><span className="tiny muted">{fmt.n(op.fuel_lph, 1)} L/h</span></div>
+      <div><small>Custo operacional</small><b>{fmt.onc(op.cost_cents)}</b></div>
+      <div><small>Máquina</small><b>{`${op.machine_brand ?? ''} ${op.machine ?? 'equipe'}`.trim()}{op.implement ? ` + ${op.implement}` : ''}</b></div>
+    </div>
+  );
+}
+
 export function FarmPage() {
   const { org, clock } = useApp();
   const { data, reload } = useApi<any>(org ? `/api/farms/${org.id}` : null, [org?.id], ['farm_updated', 'tick']);
   const { data: opTypes } = useApi<any[]>('/api/operation-types');
   const { data: crops } = useApi<any[]>('/api/crops');
   const { run, busy } = useAction();
+  const { query } = useRoute();
   const [propId, setPropId] = useState<string | null>(null);
-  const [sel, setSel] = useState<string | null>(null);
+  const [sel, setSel] = useState<string | null>(query.get('talhao'));
+  const wantOp = query.get('talhao') === sel ? query.get('op') : null;
+  useEffect(() => { if (query.get('talhao')) { setSel(query.get('talhao')); setPropId(null); } }, [query.toString()]);
   const [drawing, setDrawing] = useState<'novo' | 'editar' | null>(null);
   if (!org || org.type !== 'fazenda') return <Empty text="Selecione uma fazenda no seletor de organização (topo da página)." />;
   if (!data || !opTypes || !crops) return <Loading />;
   if (!data.properties.length) return <Empty text="Esta fazenda ainda não tem propriedades. Compre terras em “Compra de terras”." />;
-  const property = data.properties.find((p: any) => p.id === propId) ?? data.properties[0];
+  const selField = data.fields.find((f: any) => f.id === sel);
+  const property = data.properties.find((p: any) => p.id === (propId ?? selField?.property_id)) ?? data.properties[0];
   const fields = data.fields.filter((f: any) => f.property_id === property.id);
   const field = fields.find((f: any) => f.id === sel);
   const canManage = ['gestor', 'proprietario'].includes(org.role);
   return (
     <div className="stack" style={{ gap: 16 }}>
       <div className="page-head">
-        <div><h1><PiTractor /> {property.name}</h1><p>{property.city}/{property.uf} · {fmt.n(fields.reduce((s: number, f: any) => s + f.area_ha, 0), 1)} ha em {fields.length} talhões</p></div>
+        <div><h1><PiTractor /> {property.name}</h1><p>{property.city}/{property.uf} · {fmt.n(fields.reduce((s: number, f: any) => s + f.area_ha, 0), 1)} ha em {fields.length} talhões
+          {property.posse === 'arrendada_de_terceiro' ? <> · <Badge tone="gold">arrendada de {property.owner_name}</Badge></> : property.posse === 'arrendada_a_terceiro' ? <> · <Badge tone="blue">arrendada para {property.tenant_name}</Badge></> : null}</p></div>
         <div className="row">
           {data.properties.length > 1 && <select className="input" value={property.id} onChange={(e) => { setPropId(e.target.value); setSel(null); }}>{data.properties.map((p: any) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}
+          <button className="btn ghost" onClick={() => go('/fazenda/monitoramento')}><PiBug /> Monitoramento</button>
+          <button className="btn ghost" onClick={() => go(`/fazenda/propriedade/${property.id}`)}><PiHouseLine /> Ficha</button>
           {canManage && <button className="btn ghost" onClick={() => setDrawing('novo')}><PiPencilSimple /> Desenhar talhão</button>}
         </div>
       </div>
@@ -145,7 +215,7 @@ export function FarmPage() {
         }} />
       ) : (
         <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 1.6fr) minmax(0, 1fr)' }}>
-          <Card><FarmMap property={property} fields={data.fields} selectedId={sel} onSelect={setSel} clock={clock} /></Card>
+          <SceneCard property={property} data={data} sel={sel} setSel={setSel} clock={clock} />
           <div className="stack">
             {!field ? (
               <Card title="Talhões">
@@ -173,18 +243,18 @@ export function FarmPage() {
                     <div className="stack" style={{ marginBottom: 10 }}>
                       <div className="row between"><b>{field.operation.op_name}</b><Badge k={field.operation.status} /></div>
                       <Bar pct={(field.operation.area_done_ha / field.operation.area_total_ha) * 100} color="var(--dourado)" />
-                      <Kv items={[['Máquina', `${field.operation.machine_brand ?? ''} ${field.operation.machine ?? 'equipe'}${field.operation.implement ? ` + ${field.operation.implement}` : ''}`],
-                        ['Velocidade de trabalho', `${fmt.n(field.operation.rate_ha_h, 2)} ha/h`], ['Área trabalhada', `${fmt.n(field.operation.area_done_ha, 1)} ha`],
-                        ['Área restante', `${fmt.n(field.operation.area_total_ha - field.operation.area_done_ha, 1)} ha`], ['Diesel consumido', `${fmt.n(field.operation.fuel_used_l)} L`],
-                        ['Conclusão estimada', fmt.dateTime(field.operation.eta_sim)]]} />
+                      <OpStats op={field.operation} clock={clock} />
+                      <div className="tiny muted">Rendimento {fmt.n(field.operation.rate_ha_h, 2)} ha/h · conclusão estimada {fmt.dateTime(field.operation.eta_sim)} (tempo do jogo). A operação continua no servidor mesmo com o app fechado.</div>
                       {field.operation.status_reason && <Alert kind="warn">{field.operation.status_reason}</Alert>}
                       <button className="btn ghost sm" disabled={busy} onClick={async () => { if (confirm('Cancelar a operação? Insumos já aplicados não voltam.') && await run(() => api(`/api/operations/${field.operation.id}/cancel`, { body: {} }), 'Operação cancelada')) reload(); }}><PiStop /> Cancelar</button>
                     </div>
                   )}
+                  {property.posse === 'arrendada_a_terceiro' && <Alert kind="info">Esta propriedade está arrendada: quem opera os talhões é {property.tenant_name}.</Alert>}
+                  <div style={{ marginBottom: 8 }}><ProblemChips problems={(field.problems ?? []).map((p: any) => ({ ...p, name: PROBLEM_BY_CODE[p.code]?.name, kind: PROBLEM_BY_CODE[p.code]?.kind }))} /></div>
                   <Kv items={[['Fertilidade', fmt.n(field.fertility, 0)], ['pH', fmt.n(field.ph, 2)], ['Compactação', fmt.n(field.compaction, 0)], ['Umidade do solo (estimada)', fmt.pct(field.soil_moisture_pct, 0)],
                               ['Plantas daninhas', fmt.n(field.weeds, 0)], ['Pragas', fmt.n(field.pests, 0)], ['Doenças', fmt.n(field.diseases, 0)]]} />
                 </Card>
-                {!field.operation && <Card title="Nova operação"><OperationForm field={field} machines={data.machines} opTypes={opTypes} crops={crops} onDone={reload} /></Card>}
+                {!field.operation && property.posse !== 'arrendada_a_terceiro' && <Card title="Nova operação"><OperationForm key={`${field.id}:${wantOp ?? ''}`} field={field} machines={data.machines} opTypes={opTypes} crops={crops} onDone={reload} initialOp={wantOp} /></Card>}
               </>
             )}
           </div>

@@ -2,8 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import {
   PiBank, PiBarn, PiBell, PiBuildings, PiChartLineUp, PiCloudSun, PiFactory, PiGauge, PiGear, PiList, PiMoon, PiPackage,
   PiSignOut, PiSteeringWheel, PiStorefront, PiSun, PiTractor, PiTruck, PiWarehouse, PiShoppingCart, PiMapTrifold, PiDotsThreeOutline,
-  PiCompass, PiFileText, PiChatsCircle, PiRadio, PiSpeakerHigh, PiUserCircle, PiQuestion, PiIdentificationBadge,
-} from 'react-icons/pi';
+  PiCompass, PiFileText, PiChatsCircle, PiRadio, PiSpeakerHigh, PiUserCircle, PiQuestion, PiIdentificationBadge, PiBug } from 'react-icons/pi';
 import { DEMO, go, setToken, useApp, useRoute, type Org } from './lib';
 import { Logo } from './ui';
 import { LoginPage } from './pages/login';
@@ -13,6 +12,7 @@ import { DriverPage, LoadDetailPage } from './pages/driver';
 import { FacilityDetailPage, StockPage, StoragePage } from './pages/storage';
 import { TradePage } from './pages/trade';
 import { FarmPage } from './pages/farm';
+import { MonitoringPage, PropertyPage } from './pages/agronomy';
 import { GaragePage, LandPage, StorePage } from './pages/machines';
 import { IndustryPage } from './pages/industry';
 import { CarrierPage } from './pages/carrier';
@@ -44,7 +44,8 @@ const NAV: NavItem[] = [
   { to: '/fazenda', label: 'Fazenda e talhões', icon: <PiTractor />, section: 'Produção', show: is('fazenda') },
   { to: '/garagem', label: 'Garagem agrícola', icon: <PiBarn />, section: 'Produção', show: is('fazenda', 'cooperativa') },
   { to: '/loja', label: 'Concessionária', icon: <PiStorefront />, section: 'Produção', show: is('fazenda', 'cooperativa') },
-  { to: '/terras', label: 'Compra de terras', icon: <PiMapTrifold />, section: 'Produção', show: is('fazenda') },
+  { to: '/fazenda/monitoramento', label: 'Monitoramento agronômico', icon: <PiBug />, section: 'Produção', show: is('fazenda') },
+  { to: '/terras', label: 'Terras e imóveis', icon: <PiMapTrifold />, section: 'Produção', show: is('fazenda') },
   { to: '/silos', label: 'Silos e armazéns', icon: <PiWarehouse />, section: 'Armazenagem', show: is('fazenda', 'cooperativa', 'industria') },
   { to: '/estoque', label: 'Estoque', icon: <PiPackage />, section: 'Armazenagem', show: is('fazenda', 'cooperativa', 'industria') },
   { to: '/comercio', label: 'Compras e vendas', icon: <PiShoppingCart />, section: 'Armazenagem', show: is('fazenda', 'cooperativa', 'industria') },
@@ -69,7 +70,7 @@ function Router() {
     case 'silos': return b ? <FacilityDetailPage id={b} /> : <StoragePage />;
     case 'estoque': return <StockPage />;
     case 'comercio': case 'insumos': return <TradePage />;
-    case 'fazenda': return <FarmPage />;
+    case 'fazenda': return b === 'monitoramento' ? <MonitoringPage /> : b === 'propriedade' && c ? <PropertyPage id={c} /> : <FarmPage />;
     case 'garagem': return <GaragePage />;
     case 'loja': return <StorePage />;
     case 'terras': return <LandPage />;
@@ -118,7 +119,9 @@ export function App() {
   const staff = !['motorista', 'administracao'].includes(painel);
   const items = NAV.filter((n) => n.show(org, me.is_admin, isDriver, staff));
   const sections = [...new Set(items.map((i) => i.section))];
-  const active = (to: string) => (to === '/' ? path === '/' : path.startsWith(to));
+  const hit = (to: string) => path === to || path.startsWith(to + '/');
+  const best = Math.max(0, ...NAV.filter((n) => n.to !== '/' && hit(n.to)).map((n) => n.to.length));
+  const active = (to: string) => (to === '/' ? path === '/' : hit(to) && (to.length === best || !NAV.some((n) => n.to === to)));
   const bottom = (painel === 'produtor' ? (org?.type === 'fazenda' ? ['/', '/fazenda', '/silos', '/terras'] : ['/', '/fretes', '/comunicacao', '/ajuda'])
     : staff ? ['/', '/comunicacao', '/documentos', '/ajuda'] : isDriver && (!org || org.role === 'motorista') ? ['/motorista', '/gps', '/fretes', '/comunicacao'] : org?.type === 'fazenda' ? ['/', '/fazenda', '/fretes', '/carteira']
     : org?.type === 'cooperativa' ? ['/', '/silos', '/fretes', '/carteira'] : org?.type === 'transportadora' ? ['/', '/transportadora', '/fretes', '/carteira']

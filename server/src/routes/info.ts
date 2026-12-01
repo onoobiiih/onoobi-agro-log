@@ -99,9 +99,9 @@ export function registerInfo(r: Router) {
 
   // ---------------- Clima ----------------
   r.get('/api/weather/property/:id', 'user', async (ctx) => {
-    const [p] = await sql`SELECT p.org_id, p.lat::float8, p.lon::float8, p.name, c.name AS city, c.uf FROM properties p JOIN cities c ON c.id = p.city_id WHERE p.id = ${v.uuid(ctx.params.id, 'propriedade')}`;
+    const [p] = await sql`SELECT p.org_id, p.tenant_org_id, p.lat::float8, p.lon::float8, p.name, c.name AS city, c.uf FROM properties p JOIN cities c ON c.id = p.city_id WHERE p.id = ${v.uuid(ctx.params.id, 'propriedade')}`;
     if (!p) throw notFound();
-    await requireOrg(ctx.user, p.org_id);
+    await requireOrg(ctx.user, p.org_id).catch(async (e) => { if (!p.tenant_org_id) throw e; await requireOrg(ctx.user, p.tenant_org_id); });
     const fields = await sql`SELECT name, soil_moisture_pct::float8 AS moisture FROM fields WHERE property_id = ${ctx.params.id} ORDER BY name`;
     const forceReal = ctx.query.get('real') === '1';
     return { local: `${p.city}/${p.uf}`, propriedade: p.name, ...(await getWeather(p.lat, p.lon, forceReal)), usado_pela_simulacao: !forceReal || (await isRealMode()),
