@@ -1,0 +1,46 @@
+# ONOOBI AGRO LOG — Blueprint do Render (referência: https://render.com/docs/blueprint-spec)
+#
+# Começa no plano GRATUITO (US$ 0). Limites do gratuito, em resumo:
+#   - o site "dorme" depois de 15 min sem acesso e leva cerca de 1 min para acordar;
+#   - enquanto dorme, a simulação (pátio, GPS, economia) fica parada e retoma ao acordar;
+#   - o banco gratuito EXPIRA 30 dias depois de criado (há 14 dias de carência para pagar).
+#
+# Para ficar no ar 24 h para todos, troque os planos (pelo painel do Render ou aqui):
+#   serviço web:  plan: free  ->  plan: 0.5c-512mb   (US$ 7/mês, não dorme)
+#   banco:        plan: free  ->  plan: 0.1c-256mb   (US$ 6/mês, não expira; armazenamento US$ 0,30/GB)
+#
+# Na criação o Render pede ADMIN_EMAIL e ADMIN_PASSWORD (mín. 10 caracteres): essa conta vira o
+# administrador do site. JWT_SECRET e DATA_ENCRYPTION_KEY são gerados automaticamente.
+services:
+  - type: web
+    name: onoobi-agro-log
+    runtime: docker
+    plan: free
+    region: virginia            # região dos EUA mais próxima do Brasil entre as oferecidas
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: onoobi-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATA_ENCRYPTION_KEY
+        generateValue: true
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: WEATHER_PROVIDER
+        value: open-meteo
+      # Opcional, depois do deploy (Environment no painel): ANTHROPIC_API_KEY para o copiloto com IA,
+      # ADMIN_NAME, BASE_WORLD=off (não criar os agentes automatizados), CORS_ORIGINS.
+
+databases:
+  - name: onoobi-db
+    plan: free
+    region: virginia
+    databaseName: onoobi
+    user: onoobi
+    postgresMajorVersion: "16"

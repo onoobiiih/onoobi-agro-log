@@ -1,0 +1,22 @@
+{
+  "name": "onoobi-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "ONOOBI AGRO LOG — servidor (API REST, WebSocket, simulação contínua)",
+  "scripts": {
+    "dev": "bun --watch src/index.ts",
+    "start": "NODE_ENV=production bun src/index.ts",
+    "migrate": "bun src/migrate.ts",
+    "seed:demo": "bun src/seed-demo.ts",
+    "create-admin": "bun src/create-admin.ts",
+    "test": "bun test",
+    "test:engine": "bun test test/engine.test.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "engines": { "bun": ">=1.2" },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5.6.0"
+  }
+}

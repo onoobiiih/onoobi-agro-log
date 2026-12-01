@@ -1,0 +1,16 @@
+{
+  "name": "onoobi-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "ONOOBI AGRO LOG — app web/PWA (Android, iOS e painel administrativo)",
+  "scripts": {
+    "build": "bun build.ts",
+    "dev": "NODE_ENV=development bun build.ts --watch"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-icons": "^5.4.0"
+  }
+}

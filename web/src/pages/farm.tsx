@@ -1,0 +1,196 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { PiCloudRain, PiPencilSimple, PiPlant, PiPlay, PiStop, PiTractor, PiWarning } from 'react-icons/pi';
+import { api, fmt, label, useAction, useApi, useApp } from '../lib';
+import { FarmMap, STATE_COLORS } from '../maps';
+import { Alert, Badge, Bar, Card, Empty, Field, Kv, Loading } from '../ui';
+
+function OperationForm({ field, machines, opTypes, crops, onDone }: { field: any; machines: any[]; opTypes: any[]; crops: any[]; onDone: () => void }) {
+  const { run, busy } = useAction();
+  const { data: products } = useApi<any[]>('/api/products');
+  const allowed = opTypes.filter((o) => o.from_states.includes(field.state) && (!o.requires_planting || field.planting));
+  const [f, setF] = useState({ op_code: allowed[0]?.code ?? '', machine_id: '', implement_id: '', crop_code: '', product_code: '', dose: '' });
+  const [prev, setPrev] = useState<any>(null);
+  const op = opTypes.find((o) => o.code === f.op_code);
+  const powers = machines.filter((m) => op && op.power_categories.includes(m.category));
+  const implementsList = machines.filter((m) => op && op.implement_categories.includes(m.category));
+  const inputOptions = products?.filter((p) => (op?.uses_crop_seed ? p.category === 'semente' : op?.input_category && p.category === op.input_category)) ?? [];
+  useEffect(() => {
+    setPrev(null);
+    if (!f.op_code) return;
+    const body: any = { op_code: f.op_code, machine_id: f.machine_id || undefined, implement_id: f.implement_id || undefined, crop_code: f.crop_code || undefined,
+                        product_code: f.product_code || undefined, dose: f.dose ? Number(f.dose) : undefined };
+    const t = setTimeout(() => api(`/api/fields/${field.id}/operations/preview`, { body }).then(setPrev).catch((e) => setPrev({ ok: false, errors: [e.message] })), 300);
+    return () => clearTimeout(t);
+  }, [JSON.stringify(f), field.id]);
+  const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
+  if (!allowed.length) return <Alert kind="info">Nenhuma operação disponível para um talhão em “{label(field.state)}”.</Alert>;
+  return (
+    <div className="stack">
+      <div className="form-grid">
+        <Field label="Operação"><select className="input" value={f.op_code} onChange={(e) => setF({ ...f, op_code: e.target.value, implement_id: '', product_code: '', dose: '' })}>
+          {allowed.map((o) => <option key={o.code} value={o.code}>{o.name}</option>)}</select></Field>
+        {op?.needs_machine && <Field label="Máquina motriz"><select className="input" value={f.machine_id} onChange={set('machine_id')}><option value="">Selecione…</option>
+          {powers.map((m) => <option key={m.id} value={m.id} disabled={m.status !== 'disponivel'}>{m.brand} {m.model}{m.power_hp ? ` (${m.power_hp} cv)` : ''} — {label(m.status)}</option>)}</select></Field>}
+        {op?.needs_machine && op.implement_categories.length > 0 && <Field label="Implemento"><select className="input" value={f.implement_id} onChange={set('implement_id')}><option value="">{implementsList.length ? 'Selecione…' : 'Nenhum compatível'}</option>
+          {implementsList.map((m) => <option key={m.id} value={m.id} disabled={m.status !== 'disponivel'}>{m.brand} {m.model}{m.required_power_hp ? ` (exige ${m.required_power_hp} cv)` : ''}</option>)}</select></Field>}
+        {op?.uses_crop_seed && <Field label="Cultura"><select className="input" value={f.crop_code} onChange={set('crop_code')}><option value="">Selecione…</option>{crops.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></Field>}
+        {(op?.uses_crop_seed || op?.input_category) && <Field label={op.uses_crop_seed ? 'Semente' : 'Insumo'}><select className="input" value={f.product_code} onChange={set('product_code')}><option value="">Padrão da recomendação</option>{inputOptions.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}</select></Field>}
+        {(op?.uses_crop_seed || op?.input_category) && <Field label="Dose por hectare" hint="Vazio = recomendação agronômica configurada"><input className="input" inputMode="decimal" value={f.dose} onChange={set('dose')} placeholder={op?.default_dose ? String(op.default_dose) : ''} /></Field>}
+      </div>
+      {prev && (
+        <div className="stack">
+          {prev.errors?.map((e: string) => <Alert key={e} kind="error">{e}</Alert>)}
+          {prev.warnings?.map((w: string) => <Alert key={w} kind="warn">{w}</Alert>)}
+          {prev.rate_ha_h > 0 && (
+            <div className="grid g4">
+              <div><div className="small muted">Rendimento</div><b>{fmt.n(prev.rate_ha_h, 2)} ha/h</b><div className="tiny muted">{prev.work_source}</div></div>
+              <div><div className="small muted">Duração estimada</div><b>{fmt.n(prev.hours, 1)} h simuladas</b></div>
+              <div><div className="small muted">Diesel</div><b>{fmt.n(prev.fuel_needed_l)} L</b><div className="tiny muted">{fmt.n(prev.fuel_lph, 1)} L/h</div></div>
+              <div><div className="small muted">Mão de obra</div><b>{fmt.onc(prev.labor_cents)}</b></div>
+            </div>
+          )}
+          {prev.inputs?.map((i: any) => <div key={i.code} className="small">{i.name}: {fmt.n(i.dose, 2)} {i.unit}/ha × {fmt.n(field.area_ha, 1)} ha = <b>{fmt.qty(i.total, i.unit)}</b> (disponível {fmt.qty(i.available, i.unit)})</div>)}
+        </div>
+      )}
+      <button className="btn" disabled={busy || !prev?.ok} onClick={async () => {
+        const r = await run(() => api(`/api/fields/${field.id}/operations`, { body: { ...f, machine_id: f.machine_id || undefined, implement_id: f.implement_id || undefined, crop_code: f.crop_code || undefined,
+          product_code: f.product_code || undefined, dose: f.dose ? Number(f.dose) : undefined } }), 'Operação iniciada');
+        if (r) onDone();
+      }}><PiPlay /> Iniciar operação</button>
+    </div>
+  );
+}
+
+function PolygonEditor({ property, fields, editing, onCancel, onSave }: { property: any; fields: any[]; editing: any | null; onCancel: () => void; onSave: (pts: number[][], name: string) => void }) {
+  const [pts, setPts] = useState<number[][]>(editing?.polygon ?? []);
+  const [name, setName] = useState(editing?.name ?? 'Novo talhão');
+  const ref = useRef<SVGSVGElement>(null);
+  const add = (e: React.MouseEvent) => {
+    const svg = ref.current!;
+    const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
+    const t = p.matrixTransform(svg.getScreenCTM()!.inverse());
+    setPts([...pts, [Math.round(t.x), Math.round(t.y)]]);
+  };
+  const area = useMemo(() => {
+    if (pts.length < 3) return 0;
+    let s = 0; for (let i = 0; i < pts.length; i++) { const [a, b] = pts[i], [c, d] = pts[(i + 1) % pts.length]; s += a * d - c * b; }
+    return Math.abs(s) / 2 / 10000;
+  }, [pts]);
+  return (
+    <Card title={editing ? `Redesenhar ${editing.name}` : 'Desenhar novo talhão'}>
+      <p className="small muted" style={{ marginTop: 0 }}>Clique no mapa para adicionar os vértices do contorno, em ordem. Área calculada: <b>{fmt.n(area, 1)} ha</b></p>
+      <svg ref={ref} viewBox={`0 0 ${property.width_m} ${property.height_m}`} className="farm-map" onClick={add} style={{ cursor: 'crosshair' }}>
+        <rect width={property.width_m} height={property.height_m} fill="#c9bf94" />
+        {fields.filter((f) => f.property_id === property.id && f.id !== editing?.id).map((f) => <polygon key={f.id} points={f.polygon.map((p: number[]) => p.join(',')).join(' ')} fill={STATE_COLORS[f.state]} opacity=".55" />)}
+        {pts.length > 0 && <polygon points={pts.map((p) => p.join(',')).join(' ')} fill="rgba(217,162,27,.35)" stroke="#d9a21b" strokeWidth={property.width_m / 300} />}
+        {pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r={property.width_m / 120} fill="#0d3b2e" />)}
+      </svg>
+      <div className="row" style={{ marginTop: 10 }}>
+        <input className="input" style={{ maxWidth: 220 }} value={name} onChange={(e) => setName(e.target.value)} aria-label="Nome do talhão" />
+        <button className="btn ghost" onClick={() => setPts(pts.slice(0, -1))} disabled={!pts.length}>Desfazer ponto</button>
+        <button className="btn ghost" onClick={() => setPts([])}>Limpar</button>
+        <button className="btn" disabled={pts.length < 3} onClick={() => onSave(pts, name)}>Salvar talhão</button>
+        <button className="btn ghost" onClick={onCancel}>Cancelar</button>
+      </div>
+    </Card>
+  );
+}
+
+function WeatherMini({ propertyId }: { propertyId: string }) {
+  const { data: w } = useApi<any>(`/api/weather/property/${propertyId}`, [propertyId]);
+  if (!w) return null;
+  const today = w.daily.find((d: any) => d.kind !== 'historico_modelo') ?? w.daily[7];
+  return (
+    <div className="row small" style={{ gap: 14 }}>
+      <Badge k={w.kind === 'real' ? 'previsao' : 'simulado'}>{w.kind === 'real' ? 'clima real (Open-Meteo)' : 'clima simulado'}</Badge>
+      <span>{fmt.n(w.current.temperature_c, 1)} °C</span><span><PiCloudRain /> {fmt.n(today?.rain_mm, 1)} mm hoje ({today?.rain_prob ?? '—'}%)</span>
+      <span>vento {fmt.n(w.current.wind_kmh, 0)} km/h</span>{w.alerts?.length > 0 && <Badge k="alerta"><PiWarning /> {w.alerts.length} alerta(s)</Badge>}
+      <a href="#/clima">previsão completa</a>
+    </div>
+  );
+}
+
+export function FarmPage() {
+  const { org, clock } = useApp();
+  const { data, reload } = useApi<any>(org ? `/api/farms/${org.id}` : null, [org?.id], ['farm_updated', 'tick']);
+  const { data: opTypes } = useApi<any[]>('/api/operation-types');
+  const { data: crops } = useApi<any[]>('/api/crops');
+  const { run, busy } = useAction();
+  const [propId, setPropId] = useState<string | null>(null);
+  const [sel, setSel] = useState<string | null>(null);
+  const [drawing, setDrawing] = useState<'novo' | 'editar' | null>(null);
+  if (!org || org.type !== 'fazenda') return <Empty text="Selecione uma fazenda no seletor de organização (topo da página)." />;
+  if (!data || !opTypes || !crops) return <Loading />;
+  if (!data.properties.length) return <Empty text="Esta fazenda ainda não tem propriedades. Compre terras em “Compra de terras”." />;
+  const property = data.properties.find((p: any) => p.id === propId) ?? data.properties[0];
+  const fields = data.fields.filter((f: any) => f.property_id === property.id);
+  const field = fields.find((f: any) => f.id === sel);
+  const canManage = ['gestor', 'proprietario'].includes(org.role);
+  return (
+    <div className="stack" style={{ gap: 16 }}>
+      <div className="page-head">
+        <div><h1><PiTractor /> {property.name}</h1><p>{property.city}/{property.uf} · {fmt.n(fields.reduce((s: number, f: any) => s + f.area_ha, 0), 1)} ha em {fields.length} talhões</p></div>
+        <div className="row">
+          {data.properties.length > 1 && <select className="input" value={property.id} onChange={(e) => { setPropId(e.target.value); setSel(null); }}>{data.properties.map((p: any) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}
+          {canManage && <button className="btn ghost" onClick={() => setDrawing('novo')}><PiPencilSimple /> Desenhar talhão</button>}
+        </div>
+      </div>
+      <WeatherMini propertyId={property.id} />
+      {drawing ? (
+        <PolygonEditor property={property} fields={data.fields} editing={drawing === 'editar' ? field : null} onCancel={() => setDrawing(null)} onSave={async (pts, name) => {
+          const ok = drawing === 'editar'
+            ? await run(() => api(`/api/fields/${field.id}/polygon`, { method: 'PUT', body: { polygon: pts, name } }), 'Talhão redesenhado')
+            : await run(() => api(`/api/properties/${property.id}/fields`, { body: { polygon: pts, name } }), 'Talhão criado');
+          if (ok) { setDrawing(null); reload(); }
+        }} />
+      ) : (
+        <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 1.6fr) minmax(0, 1fr)' }}>
+          <Card><FarmMap property={property} fields={data.fields} selectedId={sel} onSelect={setSel} clock={clock} /></Card>
+          <div className="stack">
+            {!field ? (
+              <Card title="Talhões">
+                {fields.map((f: any) => (
+                  <button key={f.id} className="list-item" style={{ width: '100%', background: 'none', border: 0, borderBottom: '1px solid var(--border)', textAlign: 'left', cursor: 'pointer' }} onClick={() => setSel(f.id)}>
+                    <i style={{ width: 14, height: 14, borderRadius: 4, background: STATE_COLORS[f.state], flex: 'none', marginTop: 4 }} />
+                    <div style={{ flex: 1 }}><b>{f.name}</b> · {fmt.n(f.area_ha, 1)} ha<div className="small muted">{label(f.state)}{f.planting ? ` · ${f.planting.crop} ${fmt.pct(f.planting.progress_pct, 0)}` : ''}</div>
+                      {f.operation && <div className="small">{f.operation.op_name}: {fmt.pct((f.operation.area_done_ha / f.operation.area_total_ha) * 100, 0)} <Badge k={f.operation.status} /></div>}</div>
+                  </button>
+                ))}
+                <div className="tiny muted" style={{ marginTop: 8 }}>Toque em um talhão no mapa para ver detalhes e iniciar operações.</div>
+              </Card>
+            ) : (
+              <>
+                <Card title={field.name} actions={<><button className="btn ghost sm" onClick={() => setSel(null)}>Voltar</button>{canManage && !field.operation && <button className="btn ghost sm" onClick={() => setDrawing('editar')}><PiPencilSimple /> Redesenhar</button>}</>}>
+                  <div className="row" style={{ marginBottom: 8 }}><Badge tone="earth">{label(field.state)}</Badge><span className="small muted">{fmt.n(field.area_ha, 2)} ha · solo {field.soil_type} · {field.management.replace('_', ' ')}</span></div>
+                  {field.planting && (
+                    <div className="stack" style={{ marginBottom: 10 }}>
+                      <div className="row between"><b><PiPlant /> {field.planting.crop}</b><span className="small">{field.planting.stage}</span></div>
+                      <Bar pct={field.planting.progress_pct} color="var(--verde-claro)" />
+                      <div className="small">Ciclo {fmt.pct(field.planting.progress_pct, 0)} · produtividade prevista <b>{fmt.n(field.planting.expected_yield_t_ha, 2)} t/ha</b> (estimativa){!field.planting.in_window && <> · <Badge k="alerta">fora da janela</Badge></>}</div>
+                    </div>
+                  )}
+                  {field.operation && (
+                    <div className="stack" style={{ marginBottom: 10 }}>
+                      <div className="row between"><b>{field.operation.op_name}</b><Badge k={field.operation.status} /></div>
+                      <Bar pct={(field.operation.area_done_ha / field.operation.area_total_ha) * 100} color="var(--dourado)" />
+                      <Kv items={[['Máquina', `${field.operation.machine_brand ?? ''} ${field.operation.machine ?? 'equipe'}${field.operation.implement ? ` + ${field.operation.implement}` : ''}`],
+                        ['Velocidade de trabalho', `${fmt.n(field.operation.rate_ha_h, 2)} ha/h`], ['Área trabalhada', `${fmt.n(field.operation.area_done_ha, 1)} ha`],
+                        ['Área restante', `${fmt.n(field.operation.area_total_ha - field.operation.area_done_ha, 1)} ha`], ['Diesel consumido', `${fmt.n(field.operation.fuel_used_l)} L`],
+                        ['Conclusão estimada', fmt.dateTime(field.operation.eta_sim)]]} />
+                      {field.operation.status_reason && <Alert kind="warn">{field.operation.status_reason}</Alert>}
+                      <button className="btn ghost sm" disabled={busy} onClick={async () => { if (confirm('Cancelar a operação? Insumos já aplicados não voltam.') && await run(() => api(`/api/operations/${field.operation.id}/cancel`, { body: {} }), 'Operação cancelada')) reload(); }}><PiStop /> Cancelar</button>
+                    </div>
+                  )}
+                  <Kv items={[['Fertilidade', fmt.n(field.fertility, 0)], ['pH', fmt.n(field.ph, 2)], ['Compactação', fmt.n(field.compaction, 0)], ['Umidade do solo (estimada)', fmt.pct(field.soil_moisture_pct, 0)],
+                              ['Plantas daninhas', fmt.n(field.weeds, 0)], ['Pragas', fmt.n(field.pests, 0)], ['Doenças', fmt.n(field.diseases, 0)]]} />
+                </Card>
+                {!field.operation && <Card title="Nova operação"><OperationForm field={field} machines={data.machines} opTypes={opTypes} crops={crops} onDone={reload} /></Card>}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+      <style>{`@media (max-width: 1000px) { .content .grid[style*="1.6fr"] { grid-template-columns: 1fr !important; } }`}</style>
+    </div>
+  );
+}

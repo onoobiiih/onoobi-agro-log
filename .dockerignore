@@ -1,0 +1,7 @@
+**/node_modules
+web/dist
+web/demo-dist
+telemetry-plugin/build
+connect/dist
+.env
+*.zip

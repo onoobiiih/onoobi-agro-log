@@ -1,0 +1,12 @@
+{
+  "name": "onoobi-connect",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "ONOOBI CONNECT — envia a telemetria do ETS2 (plugin SCS SDK) ao servidor ONOOBI AGRO LOG",
+  "scripts": {
+    "start": "bun src/index.ts",
+    "build:windows": "bun build --compile --target=bun-windows-x64 src/index.ts --outfile dist/onoobi-connect.exe",
+    "build:linux": "bun build --compile --target=bun-linux-x64 src/index.ts --outfile dist/onoobi-connect"
+  }
+}

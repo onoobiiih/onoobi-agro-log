@@ -1,0 +1,6 @@
+# HTTPS automático (Let's Encrypt) para o domínio definido em DOMAIN no .env.
+# O WebSocket do app (/ws) passa pelo mesmo endereço.
+{$DOMAIN} {
+	encode gzip
+	reverse_proxy app:8080
+}

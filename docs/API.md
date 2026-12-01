@@ -1,0 +1,226 @@
+# API REST
+
+Base: `/api`. Autenticação: cabeçalho `Authorization: Bearer <token>` (obtido em `POST /api/auth/login`). Respostas em JSON; erros no formato `{"erro": {"codigo", "mensagem"}}` com códigos de negócio em português (ex.: `SALDO_INSUFICIENTE`, `CAPACIDADE_EXCEDIDA`, `EXCESSO_DE_PESO`, `TRANSICAO_INVALIDA`, `USE_O_PATIO`, `ASSINATURA_PENDENTE`, `SILENCIADO`).
+
+Tempo real: `GET /ws?token=<token>` (WebSocket). Mensagens: `notification`, `telemetry`, `tick`, `clock`, `freight_created`, `freight_updated`, `farm_updated`, `stock_updated`, `industry_updated`, `load_updated`, `yard` (fila do pátio: `fila`, `posicao`, `inicio`, `concluido`, `espera`), `trip` (GPS: `desvio`, `poi`, `retomada`, `chegada`, `pane_seca`, `abastecido`), `documents`, `chat`, `chat_deleted`, `radio`.
+Comando do cliente: `{"op":"radio","ch":19}` sintoniza o rádio PX (`ch: null` desliga).
+
+Operações que movimentam dinheiro ou criam fretes aceitam `request_key` (idempotência): repetir a chamada devolve o mesmo resultado sem duplicar.
+
+Ingestão de telemetria: `POST /api/connect/ingest` com cabeçalhos `x-onoobi-device`, `x-onoobi-timestamp` (ms) e `x-onoobi-signature` = HMAC-SHA256 hex de `"<timestamp>.<corpo>"` com o segredo do dispositivo; corpo `{ seq, plugin, game, packets: [{ t, k: state|config|gameplay|session, d }] }`.
+
+
+## Saúde e tela de entrada
+
+| Método | Rota | Acesso |
+|---|---|---|
+| GET | `/api/health` | pública |
+| GET | `/api/public-info` | pública |
+
+
+## Administração
+
+| Método | Rota | Acesso |
+|---|---|---|
+| GET | `/api/admin/entities` | admin |
+| GET | `/api/admin/entities/:name` | admin |
+| POST | `/api/admin/entities/:name` | admin |
+| PUT | `/api/admin/entities/:name/:id` | admin |
+| DELETE | `/api/admin/entities/:name/:id` | admin |
+| GET | `/api/admin/users` | admin |
+| POST | `/api/admin/users` | admin |
+| PUT | `/api/admin/users/:id` | admin |
+| POST | `/api/admin/orgs/:id/members` | admin |
+| DELETE | `/api/admin/orgs/:id/members/:userId` | admin |
+| GET | `/api/admin/settings` | admin |
+| PUT | `/api/admin/settings/:key` | admin |
+| GET | `/api/clock` | usuário |
+| PUT | `/api/admin/clock` | admin |
+| GET | `/api/admin/audit` | admin |
+| POST | `/api/admin/wallet/grant` | admin |
+| GET | `/api/admin/accounts` | admin |
+| GET | `/api/admin/loads` | admin |
+| POST | `/api/admin/loads/:id/review` | admin |
+| POST | `/api/admin/loads/:id/force-deliver` | admin |
+| GET | `/api/admin/game/seen` | admin |
+| GET | `/api/admin/discord` | admin |
+| POST | `/api/admin/discord` | admin |
+| DELETE | `/api/admin/discord/:id` | admin |
+| POST | `/api/admin/broadcast` | admin |
+| POST | `/api/admin/properties/:id/fields` | admin |
+
+
+## Autenticação e diretórios
+
+| Método | Rota | Acesso |
+|---|---|---|
+| POST | `/api/auth/login` | pública |
+| POST | `/api/auth/register` | pública |
+| GET | `/api/me` | usuário |
+| POST | `/api/auth/change-password` | usuário |
+| GET | `/api/cities` | usuário |
+| GET | `/api/orgs` | usuário |
+| GET | `/api/products` | usuário |
+| GET | `/api/vehicle-configs` | usuário |
+
+
+## Fazendas e operações
+
+| Método | Rota | Acesso |
+|---|---|---|
+| GET | `/api/operation-types` | usuário |
+| GET | `/api/crops` | usuário |
+| GET | `/api/farms/:orgId` | usuário |
+| GET | `/api/fields/:id` | usuário |
+| POST | `/api/fields/:id/operations/preview` | usuário |
+| POST | `/api/fields/:id/operations` | usuário |
+| POST | `/api/operations/:id/cancel` | usuário |
+| PUT | `/api/fields/:id/polygon` | usuário |
+| POST | `/api/properties/:id/fields` | usuário |
+| GET | `/api/land/listings` | usuário |
+| POST | `/api/land/:id/buy` | usuário |
+
+
+## Carteira, banco e demonstrativos
+
+| Método | Rota | Acesso |
+|---|---|---|
+| GET | `/api/wallets` | usuário |
+| GET | `/api/wallets/:id/statement` | usuário |
+| POST | `/api/wallets/transfer` | usuário |
+| GET | `/api/loans` | usuário |
+| POST | `/api/loans` | usuário |
+| POST | `/api/loans/:id/pay` | usuário |
+| GET | `/api/finance/:accountId/summary` | usuário |
+
+
+## Máquinas, transportadoras e indústrias
+
+| Método | Rota | Acesso |
+|---|---|---|
+| GET | `/api/machine-models` | usuário |
+| GET | `/api/machines` | usuário |
+| POST | `/api/machines/buy` | usuário |
+| POST | `/api/machines/rent` | usuário |
+| POST | `/api/machines/:id/sell` | usuário |
+| POST | `/api/machines/:id/maintenance` | usuário |
+| GET | `/api/carrier/:orgId` | usuário |
+| POST | `/api/vehicles/buy` | usuário |
+| POST | `/api/vehicles/:id/sell` | usuário |
+| PUT | `/api/vehicles/:id` | usuário |
+| POST | `/api/carrier/:orgId/drivers` | usuário |
+| PUT | `/api/carrier/:orgId/drivers/:userId` | usuário |
+| GET | `/api/industry/:orgId` | usuário |
+| POST | `/api/production-orders` | usuário |
+| POST | `/api/production-orders/:id/cancel` | usuário |
+
+
+## Fretes e cargas
+
+| Método | Rota | Acesso |
+|---|---|---|
+| GET | `/api/freights` | usuário |
+| GET | `/api/freights/summary` | usuário |
+| GET | `/api/freights/:id` | usuário |
+| POST | `/api/freights/quote` | usuário |
+| POST | `/api/freights` | usuário |
+| POST | `/api/freights/:id/cancel` | usuário |
+| POST | `/api/freights/:id/reserve` | usuário |
+| GET | `/api/loads/mine` | usuário |
+| GET | `/api/loads/:id` | usuário |
+| POST | `/api/loads/:id/status` | usuário |
+| POST | `/api/loads/:id/deliver` | usuário |
+| POST | `/api/loads/:id/cancel` | usuário |
+
+
+## Mercado, clima, notificações e dashboard
+
+| Método | Rota | Acesso |
+|---|---|---|
+| GET | `/api/market` | usuário |
+| GET | `/api/market/history/:productId` | usuário |
+| GET | `/api/market/quotes/:label` | usuário |
+| POST | `/api/admin/market/quotes` | admin |
+| POST | `/api/admin/market/import` | admin |
+| GET | `/api/weather/property/:id` | usuário |
+| GET | `/api/weather/city/:id` | usuário |
+| GET | `/api/weather/mode` | usuário |
+| GET | `/api/notifications` | usuário |
+| POST | `/api/notifications/read` | usuário |
+| GET | `/api/dashboard` | usuário |
+
+
+## Silos, estoque e comércio
+
+| Método | Rota | Acesso |
+|---|---|---|
+| GET | `/api/facilities` | usuário |
+| GET | `/api/facilities/directory` | usuário |
+| GET | `/api/facilities/:id` | usuário |
+| POST | `/api/lots/:id/process` | usuário |
+| POST | `/api/facilities/:id/aeration` | usuário |
+| GET | `/api/stock` | usuário |
+| GET | `/api/trade/offers` | usuário |
+| GET | `/api/trade/buyers` | usuário |
+| POST | `/api/trade/buy` | usuário |
+| POST | `/api/trade/sell` | usuário |
+| GET | `/api/trade` | usuário |
+
+
+## Telemetria e ONOOBI CONNECT
+
+| Método | Rota | Acesso |
+|---|---|---|
+| POST | `/api/connect/pairing/start` | pública |
+| POST | `/api/telemetry/pair` | usuário |
+| POST | `/api/connect/pairing/poll` | pública |
+| POST | `/api/connect/ingest` | pública |
+| GET | `/api/telemetry/me` | usuário |
+| DELETE | `/api/telemetry/devices/:id` | usuário |
+| GET | `/api/telemetry/live` | usuário |
+
+
+## Pátio, GPS, copiloto e documentos
+
+| Método | Rota | Acesso |
+|---|---|---|
+| GET | `/api/loads/:id/yard` | usuário |
+| POST | `/api/loads/:id/yard/enter` | usuário |
+| GET | `/api/facilities/:id/yard` | usuário |
+| PUT | `/api/facilities/:id/docks` | usuário |
+| POST | `/api/loads/:id/sign` | usuário |
+| POST | `/api/loads/:id/depart` | usuário |
+| GET | `/api/trips/active` | usuário |
+| GET | `/api/trips/:id` | usuário |
+| POST | `/api/trips/:id/:action` | usuário |
+| GET | `/api/assistant/context` | usuário |
+| POST | `/api/assistant/ask` | usuário |
+| GET | `/api/documents` | usuário |
+| GET | `/api/documents/verify/:key` | usuário |
+| GET | `/api/documents/:id` | usuário |
+| POST | `/api/documents/:id/sign` | usuário |
+| GET | `/api/me/signature` | usuário |
+| PUT | `/api/me/signature` | usuário |
+
+
+## Comunicação: chat e rádio PX
+
+| Método | Rota | Acesso |
+|---|---|---|
+| GET | `/api/chat/channels` | usuário |
+| GET | `/api/chat/dm/:userId` | usuário |
+| GET | `/api/chat/:channel/messages` | usuário |
+| POST | `/api/chat/:channel/messages` | usuário |
+| POST | `/api/chat/:channel/read` | usuário |
+| DELETE | `/api/chat/messages/:id` | usuário |
+| POST | `/api/chat/messages/:id/report` | usuário |
+| POST | `/api/chat/block/:userId` | usuário |
+| DELETE | `/api/chat/block/:userId` | usuário |
+| GET | `/api/admin/chat/reports` | admin |
+| POST | `/api/admin/chat/reports/:id/resolve` | admin |
+| POST | `/api/admin/users/:id/mute` | admin |
+| GET | `/api/radio` | usuário |
+| PUT | `/api/me/radio` | usuário |
+| GET | `/api/radio/:ch/recent` | usuário |
+| GET | `/api/radio/clip/:id` | usuário |
+| POST | `/api/radio/:ch/transmit` | usuário |
