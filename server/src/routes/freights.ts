@@ -10,6 +10,7 @@ import { allSettings } from '../settings';
 import { driverProfitEstimate } from '../engine/freight-pricing';
 import { quoteRoute, simNow } from '../services/common';
 import { enqueue, setAfterDelivery } from '../services/yard';
+import { activeRestriction, assertAcked, assertNotBlocked, createPlanForLoad } from '../services/fleet';
 
 export const ORDER_SELECT = () => sql`
   SELECT o.id, o.code, o.status, o.priority, o.total_qty::float8, o.reserved_qty::float8, o.delivered_qty::float8,
@@ -183,11 +184,16 @@ export function registerFreights(r: Router) {
     const b = await ctx.body();
     const veh = await driverVehicle(ctx.user!.id, v.optUuid(b.vehicle_id, 'veículo'));
     if (!veh) throw badRequest('Nenhum veículo disponível vinculado a você');
+    await assertNotBlocked(ctx.user!.id, 'reservar fretes');
+    await assertAcked(ctx.user!.id);
+    const restr = await activeRestriction(ctx.user!.id);
+    if (restr) throw conflict(`Reservas suspensas pela central de risco: ${restr.title}. Fale com a sua transportadora pelo rastreador.`, 'RESTRICAO_OPERACIONAL');
     const [r1] = await sql`SELECT freight_reserve(${id}, ${ctx.user!.id}, ${veh.id}, ${v.optNum(b.qty, 'quantidade', 1)}::numeric, ${ctx.user!.id}) AS load_id`;
     const [l] = await sql`
       SELECT l.id, l.code, l.quantity::float8, o.code AS order_code, o.contractor_org_id, p.name AS product
         FROM freight_loads l JOIN freight_orders o ON o.id = l.order_id JOIN products p ON p.id = o.product_id WHERE l.id = ${r1.load_id}`;
     publish('public', { type: 'freight_updated', id });
+    await createPlanForLoad(l.id).catch((e) => console.error('[frota] plano de viagem', e));
     await notify({ orgId: l.contractor_org_id, kind: 'frete_reservado', title: `Carga ${l.code} reservada por ${ctx.user!.name}`,
       body: `${l.product}: ${l.quantity.toLocaleString('pt-BR')} (${veh.plate})`, link: `/fretes/${id}` });
     return l;
@@ -256,6 +262,7 @@ export function registerFreights(r: Router) {
     const [l] = await sql`SELECT l.driver_user_id, l.code, o.contractor_org_id FROM freight_loads l JOIN freight_orders o ON o.id = l.order_id WHERE l.id = ${id}`;
     if (!l) throw notFound();
     if (l.driver_user_id !== ctx.user!.id && !ctx.user!.is_admin) throw forbidden('Somente o motorista da carga');
+    await assertNotBlocked(l.driver_user_id, 'concluir a entrega');
     if (s.patio?.ativo !== false) {
       // Com pátio: a entrega declarada também passa pela fila de descarga no destino.
       await sql`UPDATE freight_loads SET pending_delivery = ${{ damage_pct: 0, status: 'declarada', verification: { origem: 'declarado pelo motorista',

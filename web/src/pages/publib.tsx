@@ -6,6 +6,7 @@ import { fmtDur } from '../../../shared/campaign';
 import { api, fmt, useAction, useApi } from '../lib';
 import { canRecord, compressImage, kindOf, MB, mediaSrc, recorderMime, speechRecognizer, trimToWav, uploadMedia, waveform, type MediaKind } from '../media';
 import { Alert, Badge, Bar, Card, Empty, Field, Loading, Modal, Tabs } from '../ui';
+import { askConfirm } from '../confirm';
 
 export const CATEGORIAS: [string, string][] = [['geral', 'Geral'], ['banner', 'Banners'], ['logomarca', 'Logomarcas'], ['patrocinador', 'Patrocinadores'], ['campanha', 'Campanhas'],
   ['comunicado', 'Comunicados'], ['broadcast', 'Broadcast'], ['musica', 'Músicas autorizadas'], ['documento', 'Documentos']];
@@ -311,7 +312,7 @@ function MediaDetail({ id, tools, onClose, onChange }: { id: string; tools: any;
           {data.kind === 'video' && tools.ffmpeg && <button className="btn ghost sm" disabled={busy} onClick={() => job({ job: 'otimizar_video' }, 'Otimização do vídeo na fila')}>Otimizar para celular (até 1280 px)</button>}
           {data.kind === 'video' && tools.ffmpeg && <button className="btn ghost sm" onClick={() => setMix({ narr: null, modo: 'abaixar', vv: 0.25, atraso: 0 })}><PiMicrophone /> Narrar este vídeo</button>}
           {data.kind === 'pdf' && tools.pdftoppm && <button className="btn ghost sm" disabled={busy} onClick={() => job({ job: 'paginas_pdf' }, 'Páginas em preparação')}>Gerar as páginas de novo</button>}
-          <button className="btn ghost sm danger" disabled={busy} onClick={async () => { if (confirm('Excluir este arquivo da biblioteca?') && await run(() => api(`/api/admin/media/${id}`, { method: 'DELETE' }), 'Arquivo excluído')) { onChange(); onClose(); } }}><PiTrash /> Excluir</button>
+          <button className="btn ghost sm danger" disabled={busy} onClick={async () => { if (await askConfirm('Excluir este arquivo da biblioteca?') && await run(() => api(`/api/admin/media/${id}`, { method: 'DELETE' }), 'Arquivo excluído')) { onChange(); onClose(); } }}><PiTrash /> Excluir</button>
         </div>
         {data.kind === 'audio' && tools.ffmpeg && <AudioEditServer id={id} duration={data.duration_s} onDone={() => { reload(); onChange(); }} />}
         {mix && (

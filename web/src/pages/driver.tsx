@@ -5,6 +5,7 @@ import { api, DEMO, fmt, label, newKey, useAction, useApi, useApp } from '../lib
 import { GameRouteMap } from '../maps';
 import { YardPanel } from '../yard';
 import { Alert, Badge, Bar, Card, Empty, Field, Kv, Loading, Modal, Stat, Stepper } from '../ui';
+import { askConfirm, notice } from '../confirm';
 
 const NEXT: Record<string, [string, string][]> = {
   frete_reservado: [['aguardando_carregamento', 'Cheguei para carregar'], ['em_carregamento', 'Iniciar carregamento']],
@@ -66,7 +67,7 @@ function PairCard({ tel, reload }: { tel: any; reload: () => void }) {
           {tel.devices.map((d: any) => (
             <tr key={d.id}><td>{d.name}<div className="tiny muted">visto {d.last_seen_at ? fmt.rel(d.last_seen_at) : 'nunca'} · plugin {d.plugin_version ?? '—'}</div></td>
               <td>{d.revoked_at ? <Badge k="cancelado">revogado</Badge> : <Badge k="ativo">ativo</Badge>}</td>
-              <td className="right">{!d.revoked_at && <button className="icon-btn" aria-label="Revogar" onClick={async () => { if (confirm('Revogar este computador?') && await run(() => api(`/api/telemetry/devices/${d.id}`, { method: 'DELETE' }), 'Dispositivo revogado')) reload(); }}><PiTrash /></button>}</td></tr>
+              <td className="right">{!d.revoked_at && <button className="icon-btn" aria-label="Revogar" onClick={async () => { if (await askConfirm('Revogar este computador?') && await run(() => api(`/api/telemetry/devices/${d.id}`, { method: 'DELETE' }), 'Dispositivo revogado')) reload(); }}><PiTrash /></button>}</td></tr>
           ))}
         </tbody></table>
       )}
@@ -128,9 +129,9 @@ export function DriverPage() {
             {manual.map(([to, l]) => <button key={to} className="btn ghost" disabled={busy} onClick={() => act(to)}>{l}</button>)}
             {(patio ? ['em_transito', 'em_descanso', 'em_fiscalizacao'] : ['em_transito', 'em_descanso', 'aguardando_descarregamento', 'em_descarregamento', 'em_fiscalizacao']).includes(active.status) && (
               <button className="btn gold" disabled={busy} onClick={async () => {
-                if (!confirm('Confirmar a entrega SEM telemetria? Ela ficará marcada como “declarada pelo motorista”.')) return;
+                if (!await askConfirm('Confirmar a entrega SEM telemetria? Ela ficará marcada como “declarada pelo motorista”.')) return;
                 const r = await run(() => api(`/api/loads/${active.id}/deliver`, { body: {} }));
-                if (r) { r.fila ? alert(r.mensagem) : r.ok ? alert(`Entrega concluída. Líquido: ${fmt.onc(r.liquido_cents)}`) : alert(String(r.motivo).replace(/^[A-Z_]+: /, '')); reload(); reloadMe(); }
+                if (r) { r.fila ? notice(r.mensagem) : r.ok ? notice(`Entrega concluída. Líquido: ${fmt.onc(r.liquido_cents)}`) : notice(String(r.motivo).replace(/^[A-Z_]+: /, '')); reload(); reloadMe(); }
               }}>Declarar entrega</button>
             )}
             <button className="btn danger" disabled={busy} onClick={async () => {

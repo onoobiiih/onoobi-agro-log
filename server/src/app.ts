@@ -23,6 +23,8 @@ import { registerInfo } from './routes/info';
 import { registerPatio } from './routes/patio';
 import { registerStock } from './routes/stock';
 import { registerTelemetry } from './routes/telemetry';
+import { registerFrota } from './routes/frota';
+import { audit } from './audit';
 
 export function buildRouter() {
   const r = new Router();
@@ -51,6 +53,14 @@ export function buildRouter() {
   registerProdutor(r);
   registerAgro(r);
   registerPublicidade(r);
+  registerFrota(r);
+  // administrador operando num setor (sem trocar de conta): toda escrita fica registrada com data, hora, responsável e motivo
+  r.afterWrite = async (ctx, method, path) => {
+    if (!ctx.user!.is_admin || /\/chunks\/|^\/api\/admin\/setor$|\/lida$|\/evento$/.test(path)) return;
+    const [s] = await sql`SELECT org_id, painel, motivo FROM admin_sector WHERE user_id = ${ctx.user!.id}`;
+    if (!s) return;
+    await audit(ctx.user!.id, 'intervencao_admin', 'rota', `${method} ${path}`, null, { setor: s.painel, org_id: s.org_id }, ctx.ip, s.motivo);
+  };
   return r;
 }
 

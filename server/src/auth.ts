@@ -19,9 +19,9 @@ export interface AuthUser {
 // ---------------------------------------------------------------------------
 // Cargos: cada cargo abre um painel, e cada painel libera permissões no servidor.
 // ---------------------------------------------------------------------------
-export type Painel = 'motorista' | 'produtor' | 'patio' | 'despacho' | 'moderacao' | 'gerencia' | 'marketing' | 'administracao';
-export type Cap = 'patio' | 'fretes' | 'moderar' | 'documentos' | 'equipe' | 'fazenda' | 'publicidade';
-export const PAINEIS: Painel[] = ['motorista', 'produtor', 'patio', 'despacho', 'moderacao', 'gerencia', 'marketing', 'administracao'];
+export type Painel = 'motorista' | 'produtor' | 'patio' | 'despacho' | 'moderacao' | 'gerencia' | 'marketing' | 'rastreamento' | 'logistica' | 'administracao';
+export type Cap = 'patio' | 'fretes' | 'moderar' | 'documentos' | 'equipe' | 'fazenda' | 'publicidade' | 'rastreamento' | 'frota';
+export const PAINEIS: Painel[] = ['motorista', 'produtor', 'patio', 'despacho', 'moderacao', 'gerencia', 'marketing', 'rastreamento', 'logistica', 'administracao'];
 export const PAINEL_CAPS: Record<Painel, Cap[]> = {
   motorista: [],
   produtor: ['fazenda'],
@@ -30,7 +30,9 @@ export const PAINEL_CAPS: Record<Painel, Cap[]> = {
   moderacao: ['moderar'],
   gerencia: ['patio', 'fretes', 'moderar', 'documentos', 'equipe'],
   marketing: ['publicidade'],
-  administracao: ['patio', 'fretes', 'moderar', 'documentos', 'equipe', 'fazenda', 'publicidade'],
+  rastreamento: ['rastreamento'],
+  logistica: ['frota', 'rastreamento', 'patio', 'fretes'],
+  administracao: ['patio', 'fretes', 'moderar', 'documentos', 'equipe', 'fazenda', 'publicidade', 'rastreamento', 'frota'],
 };
 export function caps(u: Pick<AuthUser, 'is_admin' | 'painel'> | undefined): Cap[] {
   if (!u) return [];

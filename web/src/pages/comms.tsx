@@ -4,6 +4,7 @@ import { PiArrowLeft, PiChatsCircle, PiFlag, PiPaperPlaneRight, PiProhibit, PiTr
 import { api, fmt, useAction, useApi, useApp, useRoute, go } from '../lib';
 import { Alert, Badge, Empty, Loading, Tabs } from '../ui';
 import { PxRadio } from './pxradio';
+import { askConfirm } from '../confirm';
 
 function Chat() {
   const { me } = useApp();
@@ -84,7 +85,7 @@ function Chat() {
                 <div className="chat-menu">
                   <button className="btn ghost sm" onClick={() => openDm(m.user_id)}><PiUser /> Mensagem privada</button>
                   <button className="btn ghost sm" disabled={busy} onClick={async () => { const reason = prompt('Motivo da denúncia (opcional):'); if (reason !== null && await run(() => api(`/api/chat/messages/${m.id}/report`, { body: { reason } }), 'Denúncia enviada à moderação')) setMenu(null); }}><PiFlag /> Denunciar</button>
-                  <button className="btn ghost sm" disabled={busy} onClick={async () => { if (confirm(`Bloquear ${m.name.split(' — ')[0]}? Você deixa de ver as mensagens e transmissões dessa pessoa.`) && await run(() => api(`/api/chat/block/${m.user_id}`, { body: {} }), 'Pessoa bloqueada')) { setMenu(null); setConv((c: any) => ({ ...c, messages: c.messages.filter((x: any) => x.user_id !== m.user_id) })); } }}><PiProhibit /> Bloquear</button>
+                  <button className="btn ghost sm" disabled={busy} onClick={async () => { if (await askConfirm(`Bloquear ${m.name.split(' — ')[0]}? Você deixa de ver as mensagens e transmissões dessa pessoa.`) && await run(() => api(`/api/chat/block/${m.user_id}`, { body: {} }), 'Pessoa bloqueada')) { setMenu(null); setConv((c: any) => ({ ...c, messages: c.messages.filter((x: any) => x.user_id !== m.user_id) })); } }}><PiProhibit /> Bloquear</button>
                 </div>
               )}
             </div>

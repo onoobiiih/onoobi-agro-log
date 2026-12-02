@@ -42,6 +42,74 @@ const LISTING_COLS = sql`l.id, l.kind, l.price_cents::float8, l.rent_cents::floa
   (SELECT COALESCE(AVG(ph), 0)::float8 FROM fields f WHERE f.property_id = p.id) AS ph`;
 
 export function registerAgro(r: Router) {
+  // ---------------- produção da fazenda (colheitas reais e estimativa das lavouras em andamento) ----------------
+  r.get('/api/farms/:orgId/producao', 'user', async (ctx) => {
+    const orgId = v.uuid(ctx.params.orgId, 'fazenda');
+    await requireOrg(ctx.user, orgId);
+    const colheitas = await sql`
+      SELECT pl.id, f.name AS talhao, cr.name AS cultura, f.area_ha::float8 AS area_ha, pl.harvested_qty::float8 AS kg, pl.harvested_sim,
+             CASE WHEN f.area_ha > 0 THEN round((pl.harvested_qty / 1000 / f.area_ha)::numeric, 2)::float8 END AS t_ha
+        FROM plantings pl JOIN fields f ON f.id = pl.field_id JOIN properties p ON p.id = f.property_id JOIN crops cr ON cr.id = pl.crop_id
+       WHERE p.org_id = ${orgId} AND pl.status = 'colhida' ORDER BY pl.harvested_sim DESC NULLS LAST LIMIT 30`;
+    const ativas = await sql`
+      SELECT pl.id, f.name AS talhao, cr.name AS cultura, f.area_ha::float8 AS area_ha, pl.stage, pl.progress_pct::float8 AS progresso, pl.expected_yield_t_ha::float8 AS t_ha_estimado,
+             CASE WHEN pl.expected_yield_t_ha IS NOT NULL THEN round((pl.expected_yield_t_ha * f.area_ha)::numeric, 1)::float8 END AS t_estimadas
+        FROM plantings pl JOIN fields f ON f.id = pl.field_id JOIN properties p ON p.id = f.property_id JOIN crops cr ON cr.id = pl.crop_id
+       WHERE p.org_id = ${orgId} AND pl.status = 'ativa' ORDER BY f.name`;
+    const porCultura = await sql`
+      SELECT cr.name AS cultura, COALESCE(SUM(pl.harvested_qty), 0)::float8 / 1000 AS t, COUNT(*)::int AS colheitas
+        FROM plantings pl JOIN fields f ON f.id = pl.field_id JOIN properties p ON p.id = f.property_id JOIN crops cr ON cr.id = pl.crop_id
+       WHERE p.org_id = ${orgId} AND pl.status = 'colhida' GROUP BY cr.name ORDER BY t DESC`;
+    return { colheitas, ativas, por_cultura: porCultura, origem: 'Simulação agronômica do ONOOBI (clima, solo e manejo); valores estimados quando a lavoura ainda não foi colhida.' };
+  });
+
+  // ---------------- equipe (funcionários) de uma organização ----------------
+  r.get('/api/orgs/:id/equipe', 'user', async (ctx) => {
+    const orgId = v.uuid(ctx.params.id, 'organização');
+    await requireOrg(ctx.user, orgId);
+    return sql`SELECT m.user_id, u.name, m.role::text AS role, m.created_at, (u.last_seen_at > now() - interval '15 minutes') AS online
+                 FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.org_id = ${orgId} ORDER BY m.role, u.name`;
+  });
+  r.post('/api/orgs/:id/equipe', 'user', async (ctx) => {
+    const orgId = v.uuid(ctx.params.id, 'organização');
+    await requireOrg(ctx.user, orgId, 'gestor');
+    const b = await ctx.body();
+    const role = v.oneOf(b.role ?? 'operador', 'função', ['gestor', 'operador', 'visualizador', 'motorista'] as const);
+    const email = v.str(b.email, 'e-mail', 3, 200).toLowerCase();
+    const [u] = await sql`SELECT id, name FROM users WHERE lower(email) = ${email} AND status = 'ativo'`;
+    if (!u) throw notFound('Nenhuma conta ativa com este e-mail. A pessoa precisa se cadastrar no app primeiro.');
+    const [ex] = await sql`SELECT role FROM memberships WHERE user_id = ${u.id} AND org_id = ${orgId}`;
+    if (ex) throw conflict(`${u.name} já faz parte da equipe (${ex.role})`);
+    await sql`INSERT INTO memberships (user_id, org_id, role) VALUES (${u.id}, ${orgId}, ${role}::member_role)`;
+    await audit(ctx.user!.id, 'equipe_adicionar', 'memberships', u.id, null, { org_id: orgId, role }, ctx.ip);
+    await notify({ userId: u.id, kind: 'equipe', title: 'Você entrou numa equipe', body: `Função: ${role}`, link: '/' });
+    return { ok: true, user_id: u.id, name: u.name, role };
+  });
+  r.put('/api/orgs/:id/equipe/:userId', 'user', async (ctx) => {
+    const orgId = v.uuid(ctx.params.id, 'organização'), uid = v.uuid(ctx.params.userId, 'pessoa');
+    await requireOrg(ctx.user, orgId, 'proprietario');
+    const b = await ctx.body();
+    const role = v.oneOf(b.role, 'função', ['gestor', 'operador', 'visualizador', 'motorista'] as const);
+    const [m] = await sql`SELECT role FROM memberships WHERE user_id = ${uid} AND org_id = ${orgId}`;
+    if (!m) throw notFound();
+    if (m.role === 'proprietario') throw forbidden('O proprietário não muda de função por aqui');
+    await sql`UPDATE memberships SET role = ${role}::member_role WHERE user_id = ${uid} AND org_id = ${orgId}`;
+    await audit(ctx.user!.id, 'equipe_funcao', 'memberships', uid, { role: m.role }, { role }, ctx.ip);
+    return { ok: true };
+  });
+  r.del('/api/orgs/:id/equipe/:userId', 'user', async (ctx) => {
+    const orgId = v.uuid(ctx.params.id, 'organização'), uid = v.uuid(ctx.params.userId, 'pessoa');
+    await requireOrg(ctx.user, orgId, 'gestor');
+    const [m] = await sql`SELECT role FROM memberships WHERE user_id = ${uid} AND org_id = ${orgId}`;
+    if (!m) throw notFound();
+    if (m.role === 'proprietario') throw forbidden('O proprietário não pode ser removido da equipe');
+    const [busy] = await sql`SELECT 1 FROM freight_loads WHERE driver_user_id = ${uid} AND carrier_org_id = ${orgId} AND status NOT IN ('entregue','cancelado') LIMIT 1`;
+    if (busy) throw conflict('Esta pessoa tem uma carga em andamento pela empresa');
+    await sql`DELETE FROM memberships WHERE user_id = ${uid} AND org_id = ${orgId}`;
+    await audit(ctx.user!.id, 'equipe_remover', 'memberships', uid, { role: m.role, org_id: orgId }, null, ctx.ip);
+    return { ok: true };
+  });
+
   // ------------------------------------------------------------------ monitoramento e assistente agronômico
   r.get('/api/farms/:orgId/agronomia', 'user', async (ctx) => {
     const orgId = v.uuid(ctx.params.orgId, 'fazenda');

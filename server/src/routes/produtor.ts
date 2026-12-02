@@ -3,7 +3,7 @@ import { audit } from '../audit';
 import { caps, requireCap } from '../auth';
 import { sql } from '../db';
 import { badRequest, notFound } from '../errors';
-import { v, type Router } from '../http';
+import { rateLimit, v, type Router } from '../http';
 import { allSettings } from '../settings';
 import { buildSilo, createFarm, ensureLandListings } from '../services/farmstart';
 
@@ -56,8 +56,11 @@ export function registerProdutor(r: Router) {
   // ------------------------------------------------------------------ biblioteca de mídia (envio em pedaços de 1 MB)
   // Imagens, GIFs, vídeos, áudios e PDFs. Só administração e o cargo de Comunicação e Marketing enviam.
   r.post('/api/admin/media', 'user', async (ctx) => {
-    requireCap(ctx.user, 'publicidade');
     const b = await ctx.body();
+    // fotos do checklist e áudios do rastreador: qualquer motorista pode enviar (só imagem/áudio, limite menor)
+    const tracker = b.categoria === 'rastreador';
+    if (tracker) { if (!['imagem', 'audio'].includes(b.kind)) throw badRequest('No rastreador, envie só foto ou áudio'); rateLimit(`upl:${ctx.user!.id}`, 30, 600_000); }
+    else requireCap(ctx.user, 'publicidade');
     const s = await allSettings();
     const an = s.anuncios ?? {}, pub = s.publicidade ?? {};
     const kind = v.oneOf(b.kind, 'tipo', ['imagem', 'video', 'audio', 'pdf'] as const);
@@ -66,9 +69,9 @@ export function registerProdutor(r: Router) {
       throw badRequest(kind === 'imagem' ? 'Imagem: use JPG, PNG, WEBP ou GIF' : kind === 'video' ? 'Vídeo: use MP4, MOV ou WEBM'
         : kind === 'audio' ? 'Áudio: use MP3, M4A, AAC, OGG, WEBM ou WAV' : 'Documento: use PDF');
     }
-    const maxMb = Number(kind === 'video' ? an.video_max_mb ?? 80 : kind === 'imagem' ? an.imagem_max_mb ?? 8 : kind === 'audio' ? pub.audio_max_mb ?? 20 : pub.pdf_max_mb ?? 25);
+    const maxMb = tracker ? (kind === 'audio' ? 5 : 8) : Number(kind === 'video' ? an.video_max_mb ?? 80 : kind === 'imagem' ? an.imagem_max_mb ?? 8 : kind === 'audio' ? pub.audio_max_mb ?? 20 : pub.pdf_max_mb ?? 25);
     const size = v.int(Number(b.size), 'tamanho', 1, maxMb * 1024 * 1024);
-    const categoria = b.categoria ? v.oneOf(b.categoria, 'categoria', ['geral', 'banner', 'logomarca', 'patrocinador', 'campanha', 'comunicado', 'broadcast', 'musica', 'documento'] as const) : 'geral';
+    const categoria = b.categoria ? v.oneOf(b.categoria, 'categoria', ['geral', 'banner', 'logomarca', 'patrocinador', 'campanha', 'comunicado', 'broadcast', 'musica', 'documento', 'rastreador'] as const) : 'geral';
     const tags = Array.isArray(b.tags) ? b.tags.slice(0, 10).map((t: unknown) => v.str(t, 'etiqueta', 1, 30).toLowerCase()) : [];
     const dur = b.duration_s != null && Number.isFinite(Number(b.duration_s)) ? Math.max(0, Math.min(86400, Number(b.duration_s))) : null;
     const w = b.width ? v.int(Number(b.width), 'largura', 1, 20000) : null, h = b.height ? v.int(Number(b.height), 'altura', 1, 20000) : null;
@@ -81,11 +84,11 @@ export function registerProdutor(r: Router) {
   });
 
   r.put('/api/admin/media/:id/chunks/:idx', 'user', async (ctx) => {
-    requireCap(ctx.user, 'publicidade');
     const id = v.uuid(ctx.params.id, 'arquivo');
     const idx = v.int(Number(ctx.params.idx), 'pedaço', 0, 1999);
-    const [m] = await sql`SELECT size_bytes::float8 AS size, chunks, complete FROM media WHERE id = ${id}`;
+    const [m] = await sql`SELECT size_bytes::float8 AS size, chunks, complete, categoria, created_by FROM media WHERE id = ${id}`;
     if (!m) throw notFound('Envio não encontrado');
+    if (!(m.categoria === 'rastreador' && m.created_by === ctx.user!.id)) requireCap(ctx.user, 'publicidade');
     if (m.complete) throw badRequest('Este arquivo já foi concluído');
     if (idx >= m.chunks) throw badRequest('Pedaço fora do arquivo');
     const expected = idx === m.chunks - 1 ? m.size - CHUNK * (m.chunks - 1) : CHUNK;
@@ -97,10 +100,10 @@ export function registerProdutor(r: Router) {
   });
 
   r.post('/api/admin/media/:id/finish', 'user', async (ctx) => {
-    requireCap(ctx.user, 'publicidade');
     const id = v.uuid(ctx.params.id, 'arquivo');
-    const [m] = await sql`SELECT size_bytes::float8 AS size, chunks, kind, mime FROM media WHERE id = ${id}`;
+    const [m] = await sql`SELECT size_bytes::float8 AS size, chunks, kind, mime, categoria, created_by FROM media WHERE id = ${id}`;
     if (!m) throw notFound('Envio não encontrado');
+    if (!(m.categoria === 'rastreador' && m.created_by === ctx.user!.id)) requireCap(ctx.user, 'publicidade');
     const [c] = await sql`SELECT COUNT(*)::int AS n, COALESCE(SUM(octet_length(data)), 0)::float8 AS bytes FROM media_chunks WHERE media_id = ${id}`;
     if (c.n !== m.chunks || c.bytes !== m.size) throw badRequest(`Envio incompleto (${c.n} de ${m.chunks} pedaços). Tente de novo.`);
     // o conteúdo precisa ser do tipo declarado; PDFs com código ativo são recusados
@@ -132,7 +135,7 @@ export function registerProdutor(r: Router) {
                + (SELECT COUNT(*)::int FROM campaigns c WHERE m.id IN (c.media_id, c.narration_id) OR m.id = ANY(c.extra_media)) AS anuncios
         FROM media m LEFT JOIN users u ON u.id = m.created_by
        WHERE m.parent_id IS NULL AND m.complete
-         ${kind ? sql`AND m.kind = ${kind}` : sql``} ${cat ? sql`AND m.categoria = ${cat}` : sql``}
+         ${kind ? sql`AND m.kind = ${kind}` : sql``} ${cat ? sql`AND m.categoria = ${cat}` : sql`AND m.categoria <> 'rastreador'`}
          ${q ? sql`AND (m.name ILIKE ${'%' + q + '%'} OR ${q.toLowerCase()} = ANY(m.tags))` : sql``}
        ORDER BY m.created_at DESC LIMIT 200`;
     const [t] = await sql`SELECT COALESCE(SUM(size_bytes), 0)::float8 AS bytes, COUNT(*)::int AS n FROM media`;

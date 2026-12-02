@@ -33,7 +33,7 @@ export class PdfReport {
   private pages: string[] = [];
   private ops: string[] = [];
   y = H - M;
-  constructor(private title: string, private subtitle = '') { this.newPage(); }
+  constructor(private title: string, private subtitle = '', private header = 'ONOOBI AGRO LOG — MEDIA & ADVERTISING CENTER') { this.newPage(); }
 
   private newPage() {
     if (this.ops.length) this.pages.push(this.ops.join('\n'));
@@ -41,7 +41,7 @@ export class PdfReport {
     this.y = H - M;
     // cabeçalho
     this.rect(0, H - 6, W, 6, '#2e7d32');
-    this.raw(M, H - 28, 9, 'ONOOBI AGRO LOG — MEDIA & ADVERTISING CENTER', true, '#2e7d32');
+    this.raw(M, H - 28, 9, this.header, true, '#2e7d32');
     this.raw(W - M - approxW(this.title, 9), H - 28, 9, this.title, false, '#555555');
     this.y = H - 50;
   }
@@ -66,6 +66,18 @@ export class PdfReport {
     return this;
   }
   space(h = 8) { this.y -= h; return this; }
+  /** Reserva uma faixa de altura h na página (quebra se preciso) e devolve a coordenada y da base. */
+  block(h: number) { this.need(h); this.y -= h; return this.y; }
+  get width() { return W - 2 * M; }
+  get margin() { return M; }
+  /** Texto em posição livre (para gráficos). */
+  label(x: number, y: number, size: number, text: string, color = '#1d2a1f', bold = false) { this.raw(x, y, size, text, bold, color); return this; }
+  /** Linha/polilinha (traço). */
+  line(points: [number, number][], color = '#1d2a1f', width = 1, close = false) {
+    if (points.length < 2) return this;
+    this.ops.push(`${rgb(color)} RG ${width.toFixed(2)} w 1 J 1 j ${points.map(([x, y], i) => `${x.toFixed(2)} ${y.toFixed(2)} ${i ? 'l' : 'm'}`).join(' ')}${close ? ' h' : ''} S`);
+    return this;
+  }
 
   /** Cartões de números (2 a 4 por linha). */
   stats(items: [string, string][]) {

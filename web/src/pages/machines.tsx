@@ -3,6 +3,7 @@ import { PiBarn, PiMapTrifold, PiStorefront, PiWrench } from 'react-icons/pi';
 import { api, fmt, label, newKey, useAction, useApi, useApp, useRoute } from '../lib';
 import { MyProperties, RealEstateMarket } from './agronomy';
 import { Alert, Badge, Bar, Card, Empty, Field, Loading, Modal, Tabs } from '../ui';
+import { askConfirm } from '../confirm';
 
 const CATS: Record<string, string> = {
   trator: 'Tratores', colheitadeira: 'Colheitadeiras', plataforma: 'Plataformas de colheita', plantadeira: 'Plantadeiras', semeadora: 'Semeadoras',
@@ -40,7 +41,7 @@ export function GaragePage() {
                 }} aria-label="Manutenção">
                   <option value="">Manutenção…</option><option value="troca_oleo">Troca de óleo</option><option value="preventiva">Preventiva</option><option value="pneus">Pneus</option><option value="pecas">Substituir peças</option><option value="corretiva">Corretiva (recupera até 95%)</option>
                 </select>
-                {m.ownership !== 'alugada' && <button className="btn ghost sm" disabled={busy || m.status !== 'disponivel'} onClick={async () => { if (confirm(`Vender por ${fmt.onc(m.resale_cents)}?`) && await run(() => api(`/api/machines/${m.id}/sell`, { body: {} }), 'Máquina vendida')) reload(); }}>Vender</button>}
+                {m.ownership !== 'alugada' && <button className="btn ghost sm" disabled={busy || m.status !== 'disponivel'} onClick={async () => { if (await askConfirm(`Vender por ${fmt.onc(m.resale_cents)}?`) && await run(() => api(`/api/machines/${m.id}/sell`, { body: {} }), 'Máquina vendida')) reload(); }}>Vender</button>}
               </div>
             </Card>
           ))}
@@ -140,7 +141,7 @@ function SystemLand() {
               <div className="small">{l.city}/{l.uf} · {fmt.n(l.area_ha, 0)} ha · solo {l.soil_type} · fertilidade {fmt.n(l.fertility, 0)}</div>
               <div className="small muted">{fmt.onc(l.price_cents / l.area_ha)} por hectare</div>
               <div className="row between" style={{ marginTop: 10 }}><b>{fmt.onc(l.price_cents)}</b>
-                {org?.type === 'fazenda' && <button className="btn sm" disabled={busy} onClick={async () => { if (confirm(`Comprar por ${fmt.onc(l.price_cents)}?`) && await run(() => api(`/api/land/${l.id}/buy`, { body: { org_id: org.id } }), 'Terra comprada!')) reload(); }}>Comprar</button>}</div>
+                {org?.type === 'fazenda' && <button className="btn sm" disabled={busy} onClick={async () => { if (await askConfirm(`Comprar por ${fmt.onc(l.price_cents)}?`) && await run(() => api(`/api/land/${l.id}/buy`, { body: { org_id: org.id } }), 'Terra comprada!')) reload(); }}>Comprar</button>}</div>
             </Card>
           ))}
         </div>

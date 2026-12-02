@@ -7,6 +7,7 @@ import { notify } from '../notify';
 import { publish } from '../realtime';
 import { allSettings } from '../settings';
 import { issueLoadingDocs, issueQueueOrder, issueUnloadingDocs, notifyDocs, pendingDriverSignatures } from './documents';
+import { assertNotBlocked } from './fleet';
 
 const num = (x: unknown) => Number(x ?? 0);
 export type DockKind = 'carga' | 'descarga';
@@ -43,6 +44,7 @@ export async function enqueue(loadId: string, kind: DockKind, source = 'motorist
   const facility = kind === 'carga' ? l.origin_facility_id : l.destination_facility_id;
   const [ex] = await sql`SELECT id FROM dock_queue WHERE load_id = ${loadId} AND kind = ${kind} AND status IN ('na_fila','em_servico')`;
   if (ex) return ex.id;
+  if (l.driver_user_id) await assertNotBlocked(l.driver_user_id, kind === 'carga' ? 'entrar na fila de carregamento' : 'entrar na fila de descarga');
   if (kind === 'carga' && !['frete_reservado', 'aguardando_carregamento'].includes(l.status)) {
     throw conflict(`A carga ${l.code} não está aguardando carregamento (situação: ${l.status.replace(/_/g, ' ')})`, 'TRANSICAO_INVALIDA');
   }

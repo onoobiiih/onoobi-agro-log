@@ -8,6 +8,7 @@ import { BroadcastAdmin, ContractsAdmin, NoticesAdmin, SponsorsAdmin } from './p
 import { CampaignEditor } from './pubeditor';
 import { MediaLibrary } from './publib';
 import { PubMetrics } from './pubmetrics';
+import { askConfirm } from '../confirm';
 
 const TABS: [string, string, JSX.Element][] = [
   ['', 'Painel', <PiChartBar key="p" />], ['campanhas', 'Campanhas', <PiMegaphone key="c" />], ['comunicados', 'Comunicados', <PiNewspaper key="o" />], ['calendario', 'Calendário', <PiCalendarBlank key="k" />],
@@ -103,11 +104,11 @@ function CampaignList({ tipo }: { tipo: 'publicidade' | 'comunicado' }) {
               <button className="btn ghost sm" disabled={busy} onClick={() => act(c.id, 'teste', 'Teste enviado para a sua tela')}><PiFlask /> Testar</button>
               {['ativa', 'agendada'].includes(c.status) && <button className="btn ghost sm" disabled={busy} onClick={() => act(c.id, 'pausar', 'Pausada')}><PiPause /> Pausar</button>}
               {c.status === 'pausada' && <button className="btn ghost sm" disabled={busy} onClick={() => act(c.id, 'retomar', 'Retomada')}><PiPlay /> Retomar</button>}
-              {['ativa', 'agendada', 'pausada'].includes(c.status) && <button className="btn ghost sm" disabled={busy} onClick={() => confirm('Encerrar esta campanha? Ela sai das telas e continua no histórico.') && act(c.id, 'encerrar', 'Encerrada')}><PiStop /> Encerrar</button>}
+              {['ativa', 'agendada', 'pausada'].includes(c.status) && <button className="btn ghost sm" disabled={busy} onClick={async () => await askConfirm('Encerrar esta campanha? Ela sai das telas e continua no histórico.') && act(c.id, 'encerrar', 'Encerrada')}><PiStop /> Encerrar</button>}
               {c.requer_confirmacao && <button className="btn ghost sm" onClick={() => setLeitura(c.id)}><PiSealCheck /> Leitura</button>}
               {c.promo === 'sorteio' && <button className="btn ghost sm" onClick={() => setSorteio(c)}><PiTrophy /> Sorteio</button>}
               <button className="btn ghost sm" disabled={busy} onClick={() => run(() => api<any>(`/api/pub/campaigns/${c.id}/duplicar`, { body: {} }), 'Cópia criada').then((r: any) => r && go(`/publicidade/${isCom ? 'comunicados' : 'campanhas'}/${r.id}`))}><PiCopy /></button>
-              {c.status !== 'ativa' && <button className="btn ghost sm" disabled={busy} onClick={() => confirm('Excluir de vez esta campanha e suas métricas?') && run(() => api(`/api/pub/campaigns/${c.id}`, { method: 'DELETE' }), 'Excluída').then(reload)} aria-label="Excluir"><PiTrash /></button>}
+              {c.status !== 'ativa' && <button className="btn ghost sm" disabled={busy} onClick={async () => await askConfirm('Excluir de vez esta campanha e suas métricas?') && run(() => api(`/api/pub/campaigns/${c.id}`, { method: 'DELETE' }), 'Excluída').then(reload)} aria-label="Excluir"><PiTrash /></button>}
             </div>
           </div>
         </Card>

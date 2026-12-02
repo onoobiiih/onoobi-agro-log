@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { PiArrowLeft, PiBank, PiBug, PiFirstAidKit, PiHandshake, PiHouseLine, PiLeaf, PiMapTrifold, PiPlant, PiPlay, PiShoppingCart, PiTag, PiWarning } from 'react-icons/pi';
 import { api, fmt, go, label, useAction, useApi, useApp, useRoute } from '../lib';
 import { Alert, Badge, Bar, Card, Empty, Field, Kv, Loading, Modal, Stat, Tabs } from '../ui';
+import { askConfirm } from '../confirm';
 
 const KIND: Record<string, { label: string; color: string; ink: string; icon: JSX.Element }> = {
   doenca: { label: 'Doença', color: '#e0642a', ink: '#b4471a', icon: <PiFirstAidKit /> },
@@ -232,7 +233,7 @@ export function PropertyPage({ id }: { id: string }) {
                       ['Próxima cobrança', fmt.dateTime(data.arrendamento.next_due_sim)]]} />
           {data.papel === 'arrendatario' || data.papel === 'admin' ? (
             <button className="btn ghost sm" style={{ marginTop: 8 }} disabled={busy} onClick={async () => {
-              if (confirm('Encerrar o arrendamento antes do prazo? Há multa de um período.') && await run(() => api(`/api/arrendamentos/${data.arrendamento.id}/encerrar`, { body: {} }), 'Arrendamento encerrado')) go('/fazenda');
+              if (await askConfirm('Encerrar o arrendamento antes do prazo? Há multa de um período.') && await run(() => api(`/api/arrendamentos/${data.arrendamento.id}/encerrar`, { body: {} }), 'Arrendamento encerrado')) go('/fazenda');
             }}>Encerrar antes do prazo</button>
           ) : null}
         </Card>
@@ -251,7 +252,7 @@ export function PropertyPage({ id }: { id: string }) {
                 <button className="btn" onClick={() => setAnuncio('venda')}><PiTag /> Anunciar venda</button>
                 <button className="btn ghost" onClick={() => setAnuncio('arrendamento')}><PiHandshake /> Oferecer para arrendar</button>
                 <button className="btn ghost" disabled={busy} onClick={async () => {
-                  if (confirm(`Vender agora ao ONOOBI BANK por ${fmt.onc(data.recompra_banco_cents)} (abaixo do valor patrimonial)? A propriedade e as lavouras saem da sua fazenda.`)
+                  if (await askConfirm(`Vender agora ao ONOOBI BANK por ${fmt.onc(data.recompra_banco_cents)} (abaixo do valor patrimonial)? A propriedade e as lavouras saem da sua fazenda.`)
                       && await run(() => api(`/api/properties/${id}/vender-banco`, { body: {} }), 'Propriedade vendida ao banco')) go('/fazenda');
                 }}><PiBank /> Vender ao banco ({fmt.onc(data.recompra_banco_cents)})</button>
               </div>
@@ -312,8 +313,8 @@ export function RealEstateMarket() {
           <div className="row between" style={{ marginTop: 10 }}>
             <b>{l.kind === 'venda' ? fmt.onc(l.price_cents) : `${fmt.onc(l.rent_cents)} / ${l.period_days} dias × ${l.periods}`}</b>
             {isFarm && (l.kind === 'venda'
-              ? <button className="btn sm" disabled={busy} onClick={async () => { if (confirm(`Comprar ${l.property} por ${fmt.onc(l.price_cents)} + 2% de corretagem?`) && await run(() => api(`/api/imoveis/${l.id}/comprar`, { body: { org_id: org!.id } }), 'Propriedade comprada!')) reload(); }}>Comprar</button>
-              : <button className="btn sm" disabled={busy} onClick={async () => { if (confirm(`Arrendar ${l.property}? O primeiro aluguel (${fmt.onc(l.rent_cents)}) é pago agora; os demais, a cada ${l.period_days} dias do jogo.`) && await run(() => api(`/api/imoveis/${l.id}/arrendar`, { body: { org_id: org!.id } }), 'Terra arrendada!')) reload(); }}>Arrendar</button>)}
+              ? <button className="btn sm" disabled={busy} onClick={async () => { if (await askConfirm(`Comprar ${l.property} por ${fmt.onc(l.price_cents)} + 2% de corretagem?`) && await run(() => api(`/api/imoveis/${l.id}/comprar`, { body: { org_id: org!.id } }), 'Propriedade comprada!')) reload(); }}>Comprar</button>
+              : <button className="btn sm" disabled={busy} onClick={async () => { if (await askConfirm(`Arrendar ${l.property}? O primeiro aluguel (${fmt.onc(l.rent_cents)}) é pago agora; os demais, a cada ${l.period_days} dias do jogo.`) && await run(() => api(`/api/imoveis/${l.id}/arrendar`, { body: { org_id: org!.id } }), 'Terra arrendada!')) reload(); }}>Arrendar</button>)}
           </div>
         </Card>
       ))}

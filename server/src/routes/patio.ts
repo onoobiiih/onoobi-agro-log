@@ -9,6 +9,7 @@ import { allSettings } from '../settings';
 import { ask, copilotContext } from '../services/assistant';
 import { docSummary, ensureBaseDocuments, pendingDriverSignatures, signDocument } from '../services/documents';
 import { activeTripFor, getTrip, startTrip, tripAction, type TripAction } from '../services/trips';
+import { assertCanDepart } from '../services/fleet';
 import { enqueue, yardStatus } from '../services/yard';
 
 const ensured = new Map<string, number>();
@@ -81,6 +82,7 @@ export function registerPatio(r: Router) {
     if (!l) throw notFound();
     if (l.driver_user_id !== ctx.user!.id) throw forbidden('Somente o motorista da carga');
     if (l.status !== 'carregado') throw conflict('O caminhão ainda não está carregado', 'TRANSICAO_INVALIDA');
+    await assertCanDepart(ctx.user!.id, id);
     if (s.patio?.exigir_assinatura_para_sair !== false && (await pendingDriverSignatures(sql, id)).length) {
       throw conflict('Assine a nota e os documentos da carga antes de sair', 'ASSINATURA_PENDENTE');
     }

@@ -6,6 +6,7 @@ import { api, API_BASE, fmt, getToken, useAction, useApi, type Cargo } from '../
 import { Alert, Badge, Bar, Card, Field, Loading, Modal } from '../ui';
 import { ContactButtons } from './help';
 import { CargoChip, PAINEL_LABEL } from './staff';
+import { askConfirm } from '../confirm';
 
 const PAINEL_HELP: Record<string, string> = {
   motorista: 'fretes, pátio, GPS, documentos, chat e rádio (o painel normal do motorista)',
@@ -59,7 +60,7 @@ export function AdminCargos() {
               </div>
               <button className="btn ghost sm" onClick={() => setEdit({ ...c, descricao: c.descricao ?? '' })} aria-label={`Editar ${c.name}`}><PiPencilSimple /></button>
               {!c.builtin && <button className="btn ghost sm" disabled={busy} aria-label={`Excluir ${c.name}`}
-                onClick={async () => { if (confirm(`Excluir o cargo "${c.name}"? Quem tiver esse cargo volta a ser Motorista.`) && await run(() => api(`/api/admin/cargos/${c.code}`, { method: 'DELETE' }), 'Cargo excluído')) reload(); }}><PiTrash /></button>}
+                onClick={async () => { if (await askConfirm(`Excluir o cargo "${c.name}"? Quem tiver esse cargo volta a ser Motorista.`) && await run(() => api(`/api/admin/cargos/${c.code}`, { method: 'DELETE' }), 'Cargo excluído')) reload(); }}><PiTrash /></button>}
             </div>
           ))}
         </div>
@@ -259,7 +260,7 @@ export function AdminVideo() {
           {files.files.map((m: any) => (
             <div key={m.id} className="list-item mid"><div style={{ flex: 1, minWidth: 0 }}><b>{m.kind === 'imagem' ? '🖼️' : '🎬'} {m.name ?? m.kind}</b>
               <div className="tiny muted">{(m.size / MB).toFixed(1)} MB · {fmt.dateTime(m.created_at)}{m.complete ? '' : ' · envio incompleto'}{m.anuncios ? ` · em ${m.anuncios} anúncio(s)` : ''}</div></div>
-              <button className="btn ghost sm" disabled={busy} aria-label="Excluir arquivo" onClick={async () => { if (confirm('Excluir este arquivo? Anúncios antigos com ele deixam de abrir.') && await run(() => api(`/api/admin/media/${m.id}`, { method: 'DELETE' }), 'Arquivo excluído')) { reloadFiles(); reload(); } }}><PiTrash /></button></div>
+              <button className="btn ghost sm" disabled={busy} aria-label="Excluir arquivo" onClick={async () => { if (await askConfirm('Excluir este arquivo? Anúncios antigos com ele deixam de abrir.') && await run(() => api(`/api/admin/media/${m.id}`, { method: 'DELETE' }), 'Arquivo excluído')) { reloadFiles(); reload(); } }}><PiTrash /></button></div>
           ))}
           <p className="tiny muted">Os arquivos ficam no banco de dados do app. No plano gratuito do Render o banco tem 1 GB: exclua vídeos antigos para liberar espaço.</p>
         </Card>

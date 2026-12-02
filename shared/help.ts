@@ -2,7 +2,7 @@
 // (sem chave de IA no servidor, a ajuda responde procurando aqui; com a chave, a IA usa este guia como base).
 export interface HelpEntry { id: string; topic: string; q: string; a: string; k: string[]; admin?: boolean }
 
-export const HELP_TOPICS = ['Começando', 'Fretes e pátio', 'GPS e viagem', 'Fazenda (produtor rural)', 'Documentos', 'Rádio PX e chat', 'Conta e saldo', 'Cargos e avisos', 'Novidades, patrocinadores e Broadcast', 'Administração'];
+export const HELP_TOPICS = ['Começando', 'Fretes e pátio', 'GPS e viagem', 'Fazenda (produtor rural)', 'Documentos', 'Rádio PX e chat', 'Conta e saldo', 'Cargos e avisos', 'Novidades, patrocinadores e Broadcast', 'Rastreador e frota', 'Administração'];
 
 export const HELP: HelpEntry[] = [
   { id: 'cadastro', topic: 'Começando', q: 'Como faço meu cadastro?',
@@ -163,6 +163,39 @@ export const HELP: HelpEntry[] = [
   { id: 'adm_contato', topic: 'Administração', admin: true, q: 'Como mudo o WhatsApp e o Instagram que aparecem no app?',
     a: 'Administração → Contato e ajuda: troque o número do WhatsApp (com o código do país) e o usuário do Instagram e salve.',
     k: ['whatsapp', 'instagram', 'contato', 'mudar numero'] },
+  { id: 'rastreador', topic: 'Rastreador e frota', q: 'O que é o Rastreador e como uso?',
+    a: 'É o terminal de bordo do caminhão (menu → Rastreador, ou o botão Rastreador na barra de baixo). Use F1 para o início (velocidade, limite, tanque, carga), F2 para as mensagens da central, F3 para as macros e F4 para viagem, checklist, cartão e jornada. As setas e o OK navegam; o teclado numérico abre uma macro pelo número (ex.: 1 1 OK = solicitação de abastecimento). Os dados vêm da telemetria do jogo; sem o jogo aberto aparece "sem telemetria".',
+    k: ['rastreador', 'terminal', 'computador de bordo', 'teclado', 'f1', 'f2', 'macro'] },
+  { id: 'macros', topic: 'Rastreador e frota', q: 'Como envio uma macro?',
+    a: 'No Rastreador, aperte F3 (Macros), escolha na lista ou digite o número no teclado e aperte OK. Preencha os campos (se houver) e envie. A macro vai com hora, posição da telemetria, caminhão, viagem e seu nome. Pedidos (abastecimento, manutenção, desvio, desbloqueio) ficam "pendentes" até a central responder; a resposta chega nas mensagens.',
+    k: ['macro', 'macros', 'inicio de jornada', 'fim de jornada', 'chegada', 'carregamento', 'solicitacao'] },
+  { id: 'confirmar_leitura', topic: 'Rastreador e frota', q: 'Apareceu "Mensagem importante" e não consigo mexer no terminal.',
+    a: 'A central marcou a mensagem para exigir confirmação de leitura. Leia e toque em CONFIRMAR LEITURA (ou numa resposta rápida). Enquanto não confirmar, macros e novas reservas ficam travadas. O botão de emergência continua funcionando.',
+    k: ['mensagem importante', 'confirmar leitura', 'travado', 'nao deixa', 'confirmacao'] },
+  { id: 'bloqueio', topic: 'Rastreador e frota', q: 'Meu caminhão foi bloqueado. O que fazer?',
+    a: 'O motivo aparece no Rastreador. O bloqueio só é aplicado com o caminhão parado e vale dentro do app: você não reserva fretes, não sai do pátio, não entra nas filas e a entrega fica retida até a liberação (o jogo não é desligado, porque o SDK da telemetria só lê o caminhão). Para pedir a liberação, use a macro 21 (Solicitação de desbloqueio). Quando a central liberar, uma entrega retida é concluída sozinha.',
+    k: ['bloqueio', 'bloqueado', 'desbloqueio', 'liberar', 'travado', 'macro 21'] },
+  { id: 'emergencia', topic: 'Rastreador e frota', q: 'Como aciono a emergência?',
+    a: 'Segure o botão vermelho SOS do Rastreador por 2 segundos (o anel amarelo enche). A central recebe uma ocorrência vermelha com a sua posição. Também dá para enviar a macro 22. Se for acidente, use a macro 19.',
+    k: ['emergencia', 'sos', 'socorro', 'acidente', 'panico', 'botao vermelho'] },
+  { id: 'abastecer_rede', topic: 'Rastreador e frota', q: 'Posso abastecer em qualquer posto?',
+    a: 'Se a sua transportadora usa a rede conveniada, só nos postos dela (veja em F4 → Viagem). O app reconhece o abastecimento pelo aumento do tanque na telemetria e pela posição no mapa do jogo. Fora da rede, a despesa fica irregular, não é paga e pode restringir suas reservas. Sem posto da rede por perto, peça autorização pela macro 11 informando litros, valor e motivo: a central aprova, reprova ou aprova com limite.',
+    k: ['abastecer', 'posto', 'combustivel', 'diesel', 'rede', 'conveniado', 'cartao', 'irregular'] },
+  { id: 'checklist', topic: 'Rastreador e frota', q: 'O que é o checklist de saída?',
+    a: 'Antes de sair com a carga, a transportadora pode exigir a inspeção: pneus, freios, iluminação, combustível, caminhão, implemento, documentos, peso, engate e autorização. No Rastreador, F4 → Checklist, marque OK ou NÃO em cada item, tire fotos e envie. Se a empresa exigir aprovação, a saída do pátio só libera depois que ela aprovar.',
+    k: ['checklist', 'inspecao', 'vistoria', 'pneus', 'freios', 'saida', 'foto'] },
+  { id: 'tacografo', topic: 'Rastreador e frota', q: 'Como funciona o tacógrafo?',
+    a: 'O app grava a velocidade e o tempo a partir da telemetria e monta o disco de 24 horas, o gráfico digital, a jornada, o descanso e as infrações (velocidade, direção contínua, jornada e interjornada). As regras são configuráveis e podem usar o relógio acelerado do jogo ou o tempo real. No Rastreador: F4 → Jornada → Ver disco ou PDF.',
+    k: ['tacografo', 'disco', 'jornada', 'descanso', 'infracao', 'pdf', 'direcao continua'] },
+  { id: 'central_frota', topic: 'Rastreador e frota', q: 'Como a transportadora acompanha a frota?',
+    a: 'Menu → Central de frota (dono ou gestor da transportadora; Operador de Rastreamento e Gerente de Logística veem todas). Lá ficam: veículos e situação (em movimento, parado, bloqueado, sem sinal, emergência), mapa no sistema de coordenadas do jogo, mensagens, pedidos de macros, central de risco, bloqueios, rotas e cercas, checklists, rede conveniada, cartões e despesas, tacógrafo, desempenho e regras.',
+    k: ['central de frota', 'rastreamento', 'acompanhar', 'frota', 'transportadora', 'mapa', 'veiculos'] },
+  { id: 'pontuacao', topic: 'Rastreador e frota', q: 'Como é calculada a minha pontuação?',
+    a: 'De 0 a 100, com o que aconteceu de verdade: economia de combustível, velocidade e frenagens, pontualidade, rotas, conservação do caminhão e da carga, macros obrigatórias, ocorrências e jornada. O que não tem dado no período fica de fora. A transportadora pode pagar bônus em ONC por faixa de pontuação ao fechar o período.',
+    k: ['pontuacao', 'nota', 'desempenho', 'bonus', 'score', 'avaliacao'] },
+  { id: 'setores', topic: 'Administração', q: 'Como opero como outro setor sem trocar de conta?', admin: true,
+    a: 'Menu → Central de setores (ou o escudo no topo). Escolha o setor (produtor, transportadora, motorista autônomo, cooperativa, indústria, armazém, loja, concessionária, Gerente de Logística ou Operador de Rastreamento), a empresa e o motivo. A faixa verde no topo mostra em nome de quem você está agindo; toda alteração fica na auditoria com data, hora, responsável e motivo. Para voltar, toque em Sair.',
+    k: ['setor', 'setores', 'operar como', 'trocar setor', 'intervencao', 'auditoria', 'administrador'] },
 ];
 
 const STOP = new Set(['como', 'para', 'onde', 'qual', 'quais', 'que', 'meu', 'minha', 'meus', 'minhas', 'uma', 'uns', 'com', 'sem', 'por', 'pra', 'pro',

@@ -20,6 +20,8 @@ interface Route { method: string; parts: string[]; handler: Handler; access: Acc
 
 export class Router {
   private routes: Route[] = [];
+  /** Chamado depois de cada escrita bem-sucedida (POST/PUT/DELETE) — usado para auditar intervenções do administrador. */
+  afterWrite: ((ctx: Ctx, method: string, path: string) => Promise<void>) | null = null;
 
   add(method: string, path: string, access: Access, handler: Handler) {
     this.routes.push({ method, parts: path.split('/').filter(Boolean), handler, access });
@@ -74,6 +76,7 @@ export class Router {
       if (m.route.access !== 'public' && !ctx.user) throw unauthorized();
       if (m.route.access === 'admin' && !ctx.user!.is_admin) throw forbidden('Somente administradores');
       const result = await m.route.handler(ctx);
+      if (this.afterWrite && req.method !== 'GET' && ctx.user) await this.afterWrite(ctx, req.method, url.pathname).catch((e) => console.error('[auditoria]', e));
       if (result instanceof Response) return result;
       return json(result ?? { ok: true });
     } catch (e) {

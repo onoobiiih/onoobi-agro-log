@@ -423,7 +423,7 @@ describe('patrocinadores, contratos, notificações, push, relatórios e Broadca
   });
 
   test('migração preserva os anúncios antigos e a auditoria registra as ações', async () => {
-    expect((await sql`SELECT value FROM schema_info WHERE key = 'schema_version'`)[0].value).toBe('14');
+    expect(Number((await sql`SELECT value FROM schema_info WHERE key = 'schema_version'`)[0].value)).toBeGreaterThanOrEqual(14);
     const acts = (await sql`SELECT DISTINCT action FROM audit_log`.catch(() => [])).map((r: any) => r.action);
     for (const a of ['criar_campanha', 'publicar_campanha', 'criar_patrocinador', 'enviar_notificacao', 'broadcast_ao_vivo']) expect(acts).toContain(a);
   });

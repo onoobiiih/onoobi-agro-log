@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { PiDrop, PiFan, PiThermometer, PiWarehouse } from 'react-icons/pi';
 import { api, fmt, label, useAction, useApi, useApp } from '../lib';
 import { Alert, Badge, BarChart, Card, Empty, Kv, Loading, SiloGraphic, Stat } from '../ui';
+import { notice } from '../confirm';
 
 const unitOf = (f: any) => (f.capacity_unit === 'L' ? 'L' : 'kg');
 const showQty = (v: number, f: any) => (unitOf(f) === 'L' ? `${fmt.n(v)} L` : fmt.t(v, 1));
@@ -46,7 +47,7 @@ export function FacilityDetailPage({ id }: { id: string }) {
   if (!f) return <Loading />;
   const process = async (lotId: string, action: string) => {
     const r = await run(() => api(`/api/lots/${lotId}/process`, { body: { action } }));
-    if (r) { alert(`${label(action)} concluída: perda de ${fmt.n(r.perda, 1)} kg, custo ${fmt.onc(r.custo_cents)}, qualidade ${r.qualidade}.`); reload(); }
+    if (r) { notice(`${label(action)} concluída: perda de ${fmt.n(r.perda, 1)} kg, custo ${fmt.onc(r.custo_cents)}, qualidade ${r.qualidade}.`); reload(); }
   };
   const reservedPct = f.capacity ? (f.reserved / f.capacity) * 100 : 0;
   return (

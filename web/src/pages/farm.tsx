@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { PiBug, PiCloudRain, PiHouseLine, PiPencilSimple, PiPlant, PiPlay, PiStop, PiTractor, PiWarning } from 'react-icons/pi';
+import { PiBug, PiCloudRain, PiHouseLine, PiPencilSimple, PiPlant, PiPlay, PiStop, PiTractor, PiWarning, PiPackage, PiCurrencyCircleDollar, PiUsers, PiGrains } from 'react-icons/pi';
 import { api, fmt, go, label, useAction, useApi, useApp, useRoute } from '../lib';
 import { STATE_COLORS } from '../maps';
 import { FarmScene, localHour, sceneQuality, sceneWeather, type Quality } from '../farmscene';
-import { Alert, Badge, Bar, Card, Empty, Field, Kv, Loading } from '../ui';
+import { Alert, Badge, Bar, Card, Empty, Field, Kv, Loading, useMobile } from '../ui';
+import { OrgTeam } from './team';
 import { PROBLEM_BY_CODE } from '../../../shared/agro-problems';
 import { ProblemChips } from './agronomy';
+import { askConfirm } from '../confirm';
 
 function OperationForm({ field, machines, opTypes, crops, onDone, initialOp }: { field: any; machines: any[]; opTypes: any[]; crops: any[]; onDone: () => void; initialOp?: string | null }) {
   const { run, busy } = useAction();
@@ -185,6 +187,10 @@ export function FarmPage() {
   const wantOp = query.get('talhao') === sel ? query.get('op') : null;
   useEffect(() => { if (query.get('talhao')) { setSel(query.get('talhao')); setPropId(null); } }, [query.toString()]);
   const [drawing, setDrawing] = useState<'novo' | 'editar' | null>(null);
+  const mobile = useMobile();
+  const [cat, setCatState] = useState<string | null>(() => (query.get('talhao') ? 'plantacao' : sessionStorage.getItem('onoobi.farm.cat') ?? (mobile ? null : 'plantacao')));
+  const setCat = (c: string | null) => { setCatState(c); if (c) sessionStorage.setItem('onoobi.farm.cat', c); else sessionStorage.removeItem('onoobi.farm.cat'); };
+  useEffect(() => { if (query.get('talhao')) setCatState('plantacao'); }, [query.toString()]);
   if (!org || org.type !== 'fazenda') return <Empty text="Selecione uma fazenda no seletor de organização (topo da página)." />;
   if (!data || !opTypes || !crops) return <Loading />;
   if (!data.properties.length) return <Empty text="Esta fazenda ainda não tem propriedades. Compre terras em “Compra de terras”." />;
@@ -205,8 +211,20 @@ export function FarmPage() {
           {canManage && <button className="btn ghost" onClick={() => setDrawing('novo')}><PiPencilSimple /> Desenhar talhão</button>}
         </div>
       </div>
-      <WeatherMini propertyId={property.id} />
-      {drawing ? (
+      <div className="cat-grid">
+        {([['plantacao', 'Plantação', <PiPlant key="p" />, `${fields.length} talhões`], ['producao', 'Produção', <PiGrains key="g" />, 'colheitas e estimativas'],
+           ['estoque', 'Estoque', <PiPackage key="e" />, 'silos e insumos'], ['financeiro', 'Financeiro', <PiCurrencyCircleDollar key="f" />, 'carteira ONC e banco'],
+           ['maquinas', 'Máquinas', <PiTractor key="m" />, `${data.machines.length} na garagem`], ['equipe', 'Funcionários', <PiUsers key="u" />, 'equipe da fazenda']] as [string, string, any, string][])
+          .map(([k, l, ic, sub]) => (
+            <button key={k} className={`cat-tile ${cat === k ? 'on' : ''}`} onClick={() => (k === 'estoque' ? go('/estoque') : k === 'financeiro' ? go('/carteira') : k === 'maquinas' ? go('/garagem') : setCat(cat === k && mobile ? null : k))}>
+              {ic}<b>{l}</b><small>{sub}</small>
+            </button>
+          ))}
+      </div>
+      {cat === 'producao' && <FarmProduction orgId={org.id} />}
+      {cat === 'equipe' && <OrgTeam org={org} />}
+      {cat === 'plantacao' && <WeatherMini propertyId={property.id} />}
+      {cat !== 'plantacao' ? null : drawing ? (
         <PolygonEditor property={property} fields={data.fields} editing={drawing === 'editar' ? field : null} onCancel={() => setDrawing(null)} onSave={async (pts, name) => {
           const ok = drawing === 'editar'
             ? await run(() => api(`/api/fields/${field.id}/polygon`, { method: 'PUT', body: { polygon: pts, name } }), 'Talhão redesenhado')
@@ -246,7 +264,7 @@ export function FarmPage() {
                       <OpStats op={field.operation} clock={clock} />
                       <div className="tiny muted">Rendimento {fmt.n(field.operation.rate_ha_h, 2)} ha/h · conclusão estimada {fmt.dateTime(field.operation.eta_sim)} (tempo do jogo). A operação continua no servidor mesmo com o app fechado.</div>
                       {field.operation.status_reason && <Alert kind="warn">{field.operation.status_reason}</Alert>}
-                      <button className="btn ghost sm" disabled={busy} onClick={async () => { if (confirm('Cancelar a operação? Insumos já aplicados não voltam.') && await run(() => api(`/api/operations/${field.operation.id}/cancel`, { body: {} }), 'Operação cancelada')) reload(); }}><PiStop /> Cancelar</button>
+                      <button className="btn ghost sm" disabled={busy} onClick={async () => { if (await askConfirm('Cancelar a operação? Insumos já aplicados não voltam.') && await run(() => api(`/api/operations/${field.operation.id}/cancel`, { body: {} }), 'Operação cancelada')) reload(); }}><PiStop /> Cancelar</button>
                     </div>
                   )}
                   {property.posse === 'arrendada_a_terceiro' && <Alert kind="info">Esta propriedade está arrendada: quem opera os talhões é {property.tenant_name}.</Alert>}
@@ -262,5 +280,33 @@ export function FarmPage() {
       )}
       <style>{`@media (max-width: 1000px) { .content .grid[style*="1.6fr"] { grid-template-columns: 1fr !important; } }`}</style>
     </div>
+  );
+}
+
+/** Produção da fazenda: colheitas concluídas e estimativa das lavouras em andamento (simulação agronômica). */
+function FarmProduction({ orgId }: { orgId: string }) {
+  const { data } = useApi<any>(`/api/farms/${orgId}/producao`, [orgId], ['farm_updated']);
+  if (!data) return <Loading />;
+  const est = data.ativas.reduce((s: number, a: any) => s + (a.t_estimadas ?? 0), 0);
+  const tot = data.por_cultura.reduce((s: number, c: any) => s + c.t, 0);
+  return (
+    <>
+      <div className="fleet-kpis" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
+        <div className="kpi"><span>Colhido (total)</span><b>{fmt.n(tot, 1)} t</b></div>
+        <div className="kpi"><span>Lavouras em andamento</span><b>{data.ativas.length}</b></div>
+        <div className="kpi"><span>Produção estimada</span><b>{fmt.n(est, 1)} t</b></div>
+      </div>
+      <Card title="Lavouras em andamento" icon={<PiPlant />} open>
+        {data.ativas.length === 0 ? <Empty text="Nenhuma lavoura plantada agora." /> : data.ativas.map((a: any) => (
+          <div key={a.id} className="list-item"><div style={{ flex: 1 }}><b>{a.cultura}</b> · {a.talhao} · {fmt.n(a.area_ha, 1)} ha<Bar pct={a.progresso} color="var(--verde-claro)" />
+            <div className="tiny muted">{a.stage} · {fmt.pct(a.progresso, 0)} do ciclo{a.t_ha_estimado != null ? ` · ${fmt.n(a.t_ha_estimado, 2)} t/ha → ${fmt.n(a.t_estimadas, 1)} t (estimativa)` : ''}</div></div></div>
+        ))}
+      </Card>
+      <Card title="Colheitas" icon={<PiGrains />}>
+        {data.colheitas.length === 0 ? <Empty text="Nenhuma colheita registrada ainda." /> : <div className="table-wrap"><table className="table"><thead><tr><th>Quando</th><th>Talhão</th><th>Cultura</th><th className="right">Colhido</th><th className="right">t/ha</th></tr></thead>
+          <tbody>{data.colheitas.map((c: any) => <tr key={c.id}><td className="tiny">{fmt.date(c.harvested_sim)}</td><td>{c.talhao}</td><td>{c.cultura}</td><td className="right">{fmt.n(c.kg / 1000, 1)} t</td><td className="right">{fmt.n(c.t_ha, 2)}</td></tr>)}</tbody></table></div>}
+        <div className="tiny muted" style={{ marginTop: 6 }}>{data.origem}</div>
+      </Card>
+    </>
   );
 }

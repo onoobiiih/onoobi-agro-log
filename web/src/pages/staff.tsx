@@ -9,10 +9,12 @@ import { DashboardPage } from './dashboard';
 import { Moderation } from './admin';
 import { ProdutorPanel } from './produtor';
 import { PubCenterPage } from './pubcenter';
+import { FrotaPage } from './frota';
 
 export const PAINEL_LABEL: Record<string, string> = {
   motorista: 'Painel do motorista', produtor: 'Painel do produtor rural', patio: 'Painel do pátio', despacho: 'Painel de despacho', moderacao: 'Painel de moderação',
-  gerencia: 'Painel de gerência', marketing: 'Central de Publicidade e Comunicação', administracao: 'Administração completa',
+  gerencia: 'Painel de gerência', marketing: 'Central de Publicidade e Comunicação', rastreamento: 'Central de rastreamento', logistica: 'Gerência de logística',
+  administracao: 'Administração completa',
 };
 
 export function CargoChip({ cargo, small }: { cargo?: Cargo | null; small?: boolean }) {
@@ -31,6 +33,7 @@ export function CargoHome() {
     case 'moderacao': return <ModeracaoPanel />;
     case 'gerencia': return <GerenciaPanel />;
     case 'marketing': return <PubCenterPage />;
+    case 'rastreamento': case 'logistica': return <FrotaPage />;
     default: return <DashboardPage />;
   }
 }

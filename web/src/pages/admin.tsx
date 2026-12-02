@@ -4,6 +4,7 @@ import { api, fmt, go, label, useAction, useApi, useApp } from '../lib';
 import { Alert, Badge, Card, Empty, Field, Loading, Modal, Tabs } from '../ui';
 import { AdminCargos, AdminContato, AdminVideo, CargoSelect } from './admin2';
 import { StaffDocuments } from './staff';
+import { askConfirm, notice } from '../confirm';
 
 const TABS: [string, string][] = [['geral', 'Visão geral'], ['usuarios', 'Usuários'], ['cargos', 'Cargos'], ['documentos', 'Documentos'], ['video', 'Anúncios'],
   ['organizacoes', 'Organizações'], ['cadastros', 'Cadastros'], ['parametros', 'Economia e parâmetros'], ['fretes', 'Monitor de fretes'], ['cotacoes', 'Cotações'],
@@ -47,7 +48,7 @@ function Overview() {
           <button className="btn gold" disabled={busy} onClick={async () => {
             const users = await api<any[]>('/api/admin/users');
             const u = users.find((x) => x.email === grant.email.toLowerCase());
-            if (!u) return alert('Usuário não encontrado');
+            if (!u) return notice('Usuário não encontrado');
             await run(() => api('/api/admin/wallet/grant', { body: { user_id: u.id, amount: Number(grant.amount), reason: grant.reason } }), 'Lançamento registrado');
           }}>Lançar</button></div>
       </Card>
@@ -123,7 +124,7 @@ function Entities({ name }: { name?: string }) {
     for (const [k, t] of Object.entries(fields)) {
       if (!(k in edit.values)) continue;
       let v = edit.values[k];
-      if (t === 'json' && typeof v === 'string') { try { v = JSON.parse(v); } catch { return alert(`JSON inválido em ${k}`); } }
+      if (t === 'json' && typeof v === 'string') { try { v = JSON.parse(v); } catch { return notice(`JSON inválido em ${k}`); } }
       body[k] = v;
     }
     if (!edit.id && pk === 'code') body.code = edit.values.code;
@@ -138,7 +139,7 @@ function Entities({ name }: { name?: string }) {
       <div className="table-wrap" style={{ marginTop: 10 }}><table className="table"><thead><tr>{cols.map((c) => <th key={c}>{c}</th>)}<th /></tr></thead>
         <tbody>{data.map((row) => <tr key={row[pk]}>{cols.map((c) => <td key={c} className="small">{show(row[c])}</td>)}
           <td><button className="btn ghost sm" onClick={() => setEdit({ id: row[pk], values: Object.fromEntries(Object.keys(fields).map((k) => [k, fields[k] === 'json' ? JSON.stringify(row[k] ?? null) : row[k]])) })}>Editar</button>
-            {['weather_events', 'game_company_map', 'game_cargo_map', 'land_listings'].includes(ent) && <button className="btn ghost sm" onClick={async () => { if (confirm('Excluir?') && await run(() => api(`/api/admin/entities/${ent}/${row.id}`, { method: 'DELETE' }), 'Excluído')) reload(); }}>Excluir</button>}</td></tr>)}</tbody></table></div>
+            {['weather_events', 'game_company_map', 'game_cargo_map', 'land_listings'].includes(ent) && <button className="btn ghost sm" onClick={async () => { if (await askConfirm('Excluir?') && await run(() => api(`/api/admin/entities/${ent}/${row.id}`, { method: 'DELETE' }), 'Excluído')) reload(); }}>Excluir</button>}</td></tr>)}</tbody></table></div>
       {edit && <Modal title={edit.id ? 'Editar' : 'Novo registro'} onClose={() => setEdit(null)}>
         <div className="form-grid">
           {!edit.id && pk === 'code' && <Field label="code"><input className="input" value={edit.values.code ?? ''} onChange={(e) => setEdit({ ...edit, values: { ...edit.values, code: e.target.value } })} /></Field>}
@@ -167,7 +168,7 @@ function Settings() {
       <Alert kind="info">Limites de variação de preços, custos de frete, piso ANTT, regras de telemetria, juros do banco e mais. Mudanças são auditadas.</Alert>
       {data.map((s) => (
         <Card key={s.key} title={s.key} actions={<button className="btn sm" disabled={busy} onClick={async () => {
-          let value; try { value = JSON.parse(txt[s.key]); } catch { return alert('JSON inválido'); }
+          let value; try { value = JSON.parse(txt[s.key]); } catch { return notice('JSON inválido'); }
           if (await run(() => api(`/api/admin/settings/${s.key}`, { method: 'PUT', body: { value } }), 'Parâmetro salvo')) reload();
         }}>Salvar</button>}>
           <p className="small muted" style={{ marginTop: 0 }}>{s.description}</p>
@@ -220,7 +221,7 @@ function Quotes() {
         <div className="form-grid"><Field label="Fonte"><input className="input" value={csv.source} onChange={(e) => setCsv({ ...csv, source: e.target.value })} placeholder="ANP — levantamento semanal" /></Field>
           <Field label="Natureza"><select className="input" value={csv.kind} onChange={(e) => setCsv({ ...csv, kind: e.target.value })}><option value="importacao_oficial">Importação oficial</option><option value="admin">Cadastrada pelo admin</option></select></Field></div>
         <textarea className="input" style={{ marginTop: 8 }} value={csv.text} onChange={(e) => setCsv({ ...csv, text: e.target.value })} aria-label="CSV" />
-        <button className="btn" style={{ marginTop: 10 }} disabled={busy || !csv.source} onClick={async () => { const r = await run(() => api('/api/admin/market/import', { body: { csv: csv.text, source: csv.source, kind: csv.kind } })); if (r) alert(`Importadas: ${r.importadas}${r.erros.length ? `\nErros:\n${r.erros.join('\n')}` : ''}`); }}>Importar</button>
+        <button className="btn" style={{ marginTop: 10 }} disabled={busy || !csv.source} onClick={async () => { const r = await run(() => api('/api/admin/market/import', { body: { csv: csv.text, source: csv.source, kind: csv.kind } })); if (r) notice(`Importadas: ${r.importadas}${r.erros.length ? `\nErros:\n${r.erros.join('\n')}` : ''}`); }}>Importar</button>
       </Card>
     </div>
   );

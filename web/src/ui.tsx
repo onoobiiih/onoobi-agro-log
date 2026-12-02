@@ -1,6 +1,6 @@
 // Componentes de interface reutilizáveis: cartões, indicadores, gráficos SVG e silos animados.
-import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
-import { PiX, PiWarning, PiInfo, PiCheckCircle, PiTray } from 'react-icons/pi';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { PiX, PiWarning, PiInfo, PiCheckCircle, PiTray, PiCaretDown } from 'react-icons/pi';
 import { fmt, label, useHoldAds } from './lib';
 
 export function Logo({ size = 34 }: { size?: number }) {
@@ -15,11 +15,56 @@ export function Logo({ size = 34 }: { size?: number }) {
   );
 }
 
-export function Card({ title, actions, children, className = '', flat }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; flat?: boolean }) {
+// Celular: os cartões com título viram categorias recolhíveis (o primeiro da página abre sozinho; a escolha fica guardada na sessão).
+const mobileMq = typeof matchMedia !== 'undefined' ? matchMedia('(max-width: 900px)') : null;
+export function useMobile() {
+  const [m, setM] = useState(() => mobileMq?.matches ?? false);
+  useEffect(() => {
+    if (!mobileMq) return;
+    const on = () => setM(mobileMq.matches);
+    mobileMq.addEventListener?.('change', on);
+    return () => mobileMq.removeEventListener?.('change', on);
+  }, []);
+  return m;
+}
+const ssGet = (k: string) => { try { return sessionStorage.getItem(k); } catch { return null; } };
+const ssSet = (k: string, v: string) => { try { sessionStorage.setItem(k, v); } catch { /* sem armazenamento */ } };
+
+export function Card({ title, actions, children, className = '', flat, open, fixed, icon }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; flat?: boolean;
+  /** começa aberto no celular */ open?: boolean; /** nunca recolhe */ fixed?: boolean; icon?: ReactNode }) {
+  const mobile = useMobile();
+  const ref = useRef<HTMLElement>(null);
+  const key = typeof title === 'string' ? `card:${(typeof location !== 'undefined' ? location.hash : '').split('?')[0]}:${title}` : null;
+  const [chosen, setChosen] = useState<boolean | null>(() => { const v = key ? ssGet(key) : null; return v == null ? null : v === '1'; });
+  const [auto, setAuto] = useState(true);
+  const [inModal, setInModal] = useState(false);
+  const collapsible = mobile && !fixed && !!title && !inModal;
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !mobile) return;
+    if (el.closest('.modal, .confirm-box, .no-collapse')) { setInModal(true); return; }
+    if (open) { setAuto(true); return; }
+    setAuto(document.querySelector('.content .card.can-collapse') === el);
+  }, [mobile]);
+  const isOpen = !collapsible || (chosen ?? auto);
+  const toggle = (e: { target: EventTarget | null }) => {
+    if ((e.target as HTMLElement | null)?.closest?.('button, a, input, select, textarea, label')) return;
+    const n = !isOpen;
+    setChosen(n);
+    if (key) ssSet(key, n ? '1' : '0');
+  };
   return (
-    <section className={`card ${flat ? 'flat' : ''} ${className}`}>
-      {(title || actions) && <div className="card-head">{typeof title === 'string' ? <h2>{title}</h2> : title}<div className="row">{actions}</div></div>}
-      {children}
+    <section ref={ref} className={`card ${flat ? 'flat' : ''} ${className} ${collapsible ? 'can-collapse' : ''} ${collapsible && !isOpen ? 'collapsed' : ''}`}>
+      {(title || actions) && (
+        <div className="card-head" onClick={collapsible ? toggle : undefined} role={collapsible ? 'button' : undefined} tabIndex={collapsible ? 0 : undefined} aria-expanded={collapsible ? isOpen : undefined}
+             onKeyDown={collapsible ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(e); } } : undefined}>
+          {icon && <span className="card-ico">{icon}</span>}
+          {typeof title === 'string' ? <h2>{title}</h2> : title}
+          <div className="row">{actions}</div>
+          {collapsible && <PiCaretDown className="card-caret" aria-hidden />}
+        </div>
+      )}
+      <div className="card-body">{children}</div>
     </section>
   );
 }

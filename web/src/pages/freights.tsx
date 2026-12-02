@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { PiArrowRight, PiPlus, PiTruck, PiWarning } from 'react-icons/pi';
 import { api, fmt, go, label, newKey, useAction, useApi, useApp } from '../lib';
 import { Alert, Badge, Card, Empty, Field, Kv, Loading, Progress, Stat } from '../ui';
+import { askConfirm } from '../confirm';
 
 const UFS = ['MT', 'GO', 'MS', 'PR', 'RS', 'SC', 'SP', 'MG', 'BA', 'MA', 'PA'];
 
@@ -103,7 +104,7 @@ export function FreightDetailPage({ id }: { id: string }) {
         </div>
         {isContractor && ['aberto', 'em_andamento'].includes(f.status) && (
           <button className="btn danger" disabled={busy} onClick={async () => {
-            if (!confirm('Cancelar o frete? O saldo de custódia não utilizado volta para o contratante.')) return;
+            if (!await askConfirm('Cancelar o frete? O saldo de custódia não utilizado volta para o contratante.')) return;
             if (await run(() => api(`/api/freights/${id}/cancel`, { body: { motivo: 'Cancelado pelo contratante' } }), 'Frete cancelado')) reload();
           }}>Cancelar frete</button>
         )}

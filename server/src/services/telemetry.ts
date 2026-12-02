@@ -10,6 +10,7 @@ import { afterDelivery } from '../routes/freights';
 import { pendingDriverSignatures } from './documents';
 import { finishTelemetryTrip, startTrip } from './trips';
 import { enqueue } from './yard';
+import { activeBlock, assertCanDepart, fleetHook } from './fleet';
 
 export interface Packet { t: number; k: 'state' | 'config' | 'gameplay' | 'session'; d: any }
 
@@ -51,6 +52,11 @@ export async function ingest(device: { id: string; user_id: string }, packets: P
   const samples: any[] = [];
   const patio = s.patio?.ativo !== false;
   const after: (() => Promise<unknown>)[] = [];   // ações que dependem do estado já gravado
+  // entradas das regras de frota/risco (aplicadas uma vez por lote)
+  const taco = s.tacografo ?? {};
+  const hook = { harsh: [] as number[], refuelL: 0, wearDrop: 0, accident: false, overspeedStart: null as any, jobStarted: null as any, pickedUp: null as any, delivered: null as any };
+  const block = await activeBlock(device.user_id);
+  const blocked = !!block && block.status !== 'aguardando_parada';
 
   for (const p of packets.slice(0, 500)) {
     if (!p || typeof p !== 'object') continue;
@@ -73,6 +79,8 @@ export async function ingest(device: { id: string; user_id: string }, packets: P
         const key = job ? `${job.cargo_id}|${job.source_company_id}|${job.destination_company_id}` : null;
         data.job = job;
         if (job && key !== prevKey) {
+          hook.jobStarted = job;
+          data.pickedUpKey = null;
           events.push({ type: 'trabalho_iniciado', origin: 'telemetria', data: job, load_id: load?.id });
           if (load && ACTIVE_PRELOAD.includes(load.status)) {
             const [maps, cargos] = await Promise.all([
@@ -88,6 +96,11 @@ export async function ingest(device: { id: string; user_id: string }, packets: P
               const lid = load.id, code = load.code, st0 = load.status;
               if (st0 === 'carregado') {
                 after.push(async () => {
+                  const gate = await assertCanDepart(userId, lid).then(() => null, (e: any) => e?.message ?? 'Saída não liberada');
+                  if (gate) {
+                    await notify({ userId, kind: 'saida_retida', severity: 'alerta', title: `Saída da carga ${code} retida`, body: gate, link: '/rastreador' });
+                    return;
+                  }
                   const pend = await pendingDriverSignatures(sql, lid);
                   if (pend.length) {
                     await notify({ userId, kind: 'assinar_documentos', severity: 'alerta', title: `Assine os documentos da carga ${code}`,
@@ -128,6 +141,38 @@ export async function ingest(device: { id: string; user_id: string }, packets: P
         fuel_l: d.fuel != null ? num(d.fuel) : undefined,
       };
       const prev = data.last ?? null;
+      // frenagem brusca: queda de velocidade por segundo entre leituras próximas (~4 por segundo)
+      if (prev && !d.paused && cur.speed_kmh >= 0) {
+        const dt = (t - prev.t) / 1000;
+        if (dt >= 0.1 && dt <= 3 && prev.speed_kmh > 20) {
+          const dec = (prev.speed_kmh - cur.speed_kmh) / dt;
+          if (dec >= num(taco.frenagem_brusca_kmh_s ?? 25) && (!data.lastHarshAt || t - data.lastHarshAt > 20_000)) {
+            hook.harsh.push(dec); data.lastHarshAt = t;
+            events.push({ type: 'frenagem_brusca', origin: 'telemetria', data: { desaceleracao_kmh_s: Math.round(dec), de: Math.round(prev.speed_kmh), para: Math.round(cur.speed_kmh) }, load_id: load?.id });
+          }
+        }
+      }
+      // direção contínua em tempo de jogo (a pausa conta a partir de N minutos de jogo parado)
+      const gt = d.game_time != null ? num(d.game_time) : null;
+      if (gt != null && !d.paused) {
+        const moving0 = cur.speed_kmh > 3;
+        if (moving0) {
+          if (data.stopGameStart != null && gt - data.stopGameStart >= num(taco.pausa_min ?? 30)) data.cont_game_min = 0;
+          data.stopGameStart = null;
+          if (data.lastGt != null && gt >= data.lastGt) data.cont_game_min = num(data.cont_game_min) + Math.min(30, gt - data.lastGt);
+        } else if (data.stopGameStart == null) data.stopGameStart = gt;
+        data.lastGt = gt;
+      }
+      // coleta no implemento: o caminhão está na empresa de origem do trabalho
+      if (d.trailer?.connected && data.job && !data.pickedUpKey && !data.trailerWasConnected) {
+        hook.pickedUp = { job: data.job, x: cur.x, z: cur.z };
+        data.pickedUpKey = `${data.job.cargo_id}|${data.job.source_company_id}`;
+      }
+      data.trailerWasConnected = !!d.trailer?.connected;
+      // manutenção: queda do desgaste total com o caminhão parado (reparo na oficina)
+      const wearSum = ['engine', 'transmission', 'cabin', 'chassis', 'wheels'].reduce((a, k) => a + num(d.wear?.[k]), 0);
+      if (data.lastWearSum != null && cur.speed_kmh < 1 && data.lastWearSum - wearSum > 0.02) hook.wearDrop = Math.max(hook.wearDrop, data.lastWearSum - wearSum);
+      if (d.wear) data.lastWearSum = wearSum;
       const inTrip = !!(load && trip.load_id === load.id && (ACTIVE_TRANSIT.includes(load.status) || (patio && ACTIVE_PRELOAD.includes(load.status))));
       const chk = checkSamples(prev, cur, maxSpeed, !!trip.ferryOrTrain);
       if (inTrip) {
@@ -141,6 +186,7 @@ export async function ingest(device: { id: string; user_id: string }, packets: P
       // Excesso de velocidade
       const over = overspeed(cur.speed_kmh, cur.limit_kmh, num(tcfg.tolerancia_excesso_velocidade_pct ?? 10));
       if (over && !data.overspeed) {
+        hook.overspeedStart ??= { speed: cur.speed_kmh, limit: cur.limit_kmh, x: cur.x ?? null, z: cur.z ?? null };
         events.push({ type: 'excesso_velocidade', origin: 'telemetria', data: { speed: cur.speed_kmh, limit: cur.limit_kmh }, load_id: load?.id });
         if (inTrip) trip.overspeedEvents = num(trip.overspeedEvents) + 1;
         if (!data.lastOverspeedNotify || t - data.lastOverspeedNotify > 5 * 60_000) {
@@ -152,7 +198,7 @@ export async function ingest(device: { id: string; user_id: string }, packets: P
       data.overspeed = over;
       // Abastecimento (estimado pela variação do tanque)
       const refuel = detectRefuel(prev?.fuel_l, cur.fuel_l, cur.speed_kmh);
-      if (refuel > 0) events.push({ type: 'abastecimento', origin: 'estimado', data: { litros: Math.round(refuel) }, load_id: load?.id });
+      if (refuel > 0) { events.push({ type: 'abastecimento', origin: 'estimado', data: { litros: Math.round(refuel) }, load_id: load?.id }); hook.refuelL += refuel; }
       // Combustível baixo
       if (d.fuel_warning && !data.fuelWarned) {
         outbox.push({ userId, kind: 'combustivel_baixo', severity: 'alerta', title: 'Combustível baixo no caminhão', body: `${(cur.fuel_l ?? 0).toFixed(0)} L restantes` });
@@ -166,7 +212,8 @@ export async function ingest(device: { id: string; user_id: string }, packets: P
         trip.lastDamageNotified = cargoDamage;
       }
       const chassis = num(d.wear?.chassis) + num(d.wear?.cabin);
-      if (prev && chassis - num(data.lastChassis) > 0.03) {
+      if (prev && data.lastChassis != null && chassis - num(data.lastChassis) > 0.03) {
+        hook.accident = true;
         events.push({ type: 'possivel_acidente', origin: 'estimado', data: { aumento_desgaste: chassis - num(data.lastChassis) }, load_id: load?.id });
         outbox.push({ userId, kind: 'possivel_acidente', severity: 'critico', title: 'Possível acidente detectado', body: 'Aumento brusco de danos no caminhão (estimativa).' });
       }
@@ -205,7 +252,9 @@ export async function ingest(device: { id: string; user_id: string }, packets: P
       const interval = num(tcfg.intervalo_amostra_s ?? 10) * 1000;
       if (!data.lastSampleAt || t - data.lastSampleAt >= interval) {
         samples.push({ load_id: inTrip ? load!.id : null, x: cur.x ?? null, z: cur.z ?? null, speed: cur.speed_kmh, limit: cur.limit_kmh || null,
-                       odo: cur.odometer_km ?? null, fuel: cur.fuel_l ?? null, at: new Date(Math.min(t, Date.now())).toISOString() });
+                       odo: cur.odometer_km ?? null, fuel: cur.fuel_l ?? null, at: new Date(Math.min(t, Date.now())).toISOString(),
+                       gt: d.game_time != null ? Math.round(num(d.game_time)) : null, engine: !!d.engine, paused: !!d.paused,
+                       fuel_pct: d.fuel_cap ? Math.round((num(d.fuel) / num(d.fuel_cap)) * 1000) / 10 : null });
         data.lastSampleAt = t;
       }
       data.last = cur;
@@ -216,6 +265,7 @@ export async function ingest(device: { id: string; user_id: string }, packets: P
         engine_on: !!d.engine, parking_brake: !!d.pbrake, game_time_min: d.game_time, rest_stop_min: d.rest_stop,
         nav_km: d.nav_dist != null ? Math.round(num(d.nav_dist) / 100) / 10 : null, nav_min: d.nav_time != null ? Math.round(num(d.nav_time) / 6) / 10 : null,
         wear: d.wear, trailer: d.trailer, cargo_damage_pct: Math.round(cargoDamage * 1000) / 10, paused: !!d.paused,
+        time_scale: d.local_scale != null ? Math.round(num(d.local_scale) * 10) / 10 : null, cont_game_min: Math.round(num(data.cont_game_min)),
       };
       continue;
     }
@@ -241,6 +291,7 @@ export async function ingest(device: { id: string; user_id: string }, packets: P
         Object.assign(trip, { load_id: null });
         load = null;
       }
+      if (id === 'job.delivered') hook.delivered = { job: data.job, x: data.last?.x, z: data.last?.z };
       if (id === 'job.delivered' && load && trip.load_id === load.id && (ACTIVE_TRANSIT.includes(load.status) || (patio && ACTIVE_PRELOAD.includes(load.status)))) {
         const planned = a['distance.km'] != null ? num(a['distance.km']) : trip.plannedKm;
         const damage = a['cargo.damage'] != null ? num(a['cargo.damage']) : null;
@@ -259,6 +310,16 @@ export async function ingest(device: { id: string; user_id: string }, packets: P
             body: `Inconsistências: ${ev.flags.join(', ')}. A administração vai revisar.` });
           const admins = await sql`SELECT id FROM users WHERE is_admin AND status = 'ativo'`;
           for (const ad of admins) outbox.push({ userId: ad.id, kind: 'revisao_necessaria', severity: 'alerta', title: `Revisar entrega ${load.code}`, body: ev.flags.join(', '), link: '/admin/fretes' });
+        } else if (blocked) {
+          // Veículo bloqueado: a entrega do jogo fica retida no app até a central liberar (o SDK não impede a entrega no jogo).
+          const pd = { damage_pct: ev.damagePct, verification, status: ev.status, distance_km: ev.distanceKm, fuel_l: trip.fuelUsedL ? Math.round(num(trip.fuelUsedL)) : null,
+                       retida_bloqueio: true, patio };
+          await sql`UPDATE freight_loads SET pending_delivery = ${pd}::jsonb WHERE id = ${load.id}`;
+          events.push({ type: 'entrega_retida_bloqueio', origin: 'sistema', data: { bloqueio: block.id, motivo: block.motivo }, load_id: load.id });
+          outbox.push({ userId, kind: 'entrega_retida', severity: 'critico', title: `Entrega ${load.code} retida: veículo bloqueado`,
+            body: 'A conclusão no app fica suspensa até a central liberar o veículo. Use a macro 21 para pedir o desbloqueio.', link: '/rastreador' });
+          if (load.carrier_org_id) outbox.push({ orgId: load.carrier_org_id, kind: 'entrega_retida', severity: 'alerta', title: `Entrega ${load.code} retida por bloqueio`, link: '/frota/bloqueios' });
+          Object.assign(trip, { load_id: null });
         } else if (patio) {
           // Pátio ativo: a entrega do jogo fica pendente até a descarga (fila no destino).
           const pd = { damage_pct: ev.damagePct, verification, status: ev.status, distance_km: ev.distanceKm, fuel_l: trip.fuelUsedL ? Math.round(num(trip.fuelUsedL)) : null };
@@ -282,6 +343,12 @@ export async function ingest(device: { id: string; user_id: string }, packets: P
     }
   }
 
+  // Regras de frota e risco (rastreamento, cercas, desvio, paradas, jornada, despesas, bloqueio programado)
+  try {
+    await fleetHook({ userId, data, trip, load, cur: data.last ?? null, prev: null, d: null, t: Date.now(), harsh: hook.harsh, refuelL: hook.refuelL, wearDrop: hook.wearDrop,
+      accident: hook.accident, overspeedStart: hook.overspeedStart, jobStarted: hook.jobStarted, pickedUp: hook.pickedUp, delivered: hook.delivered });
+  } catch (e) { console.error('[telemetria] regras de frota', e); }
+
   // Persistência
   await sql`
     INSERT INTO telemetry_state (user_id, device_id, updated_at, data, trip) VALUES (${userId}, ${device.id}, now(), ${data}::jsonb, ${trip}::jsonb)
@@ -292,8 +359,8 @@ export async function ingest(device: { id: string; user_id: string }, packets: P
     await sql`INSERT INTO telemetry_events (device_id, user_id, load_id, type, origin, data) VALUES (${device.id}, ${userId}, ${e.load_id ?? null}, ${e.type}, ${e.origin}, ${e.data ?? {}}::jsonb)`;
   }
   for (const s1 of samples) {
-    await sql`INSERT INTO telemetry_samples (user_id, load_id, at, game_x, game_z, speed_kmh, limit_kmh, odometer_km, fuel_l)
-              VALUES (${userId}, ${s1.load_id}, ${s1.at}::timestamptz, ${s1.x}, ${s1.z}, ${s1.speed}, ${s1.limit}, ${s1.odo}, ${s1.fuel})`;
+    await sql`INSERT INTO telemetry_samples (user_id, load_id, at, game_x, game_z, speed_kmh, limit_kmh, odometer_km, fuel_l, game_time_min, engine, paused, fuel_pct)
+              VALUES (${userId}, ${s1.load_id}, ${s1.at}::timestamptz, ${s1.x}, ${s1.z}, ${s1.speed}, ${s1.limit}, ${s1.odo}, ${s1.fuel}, ${s1.gt}, ${s1.engine}, ${s1.paused}, ${s1.fuel_pct})`;
   }
   for (const n of outbox) await notify(n);
   for (const fn of after) { try { await fn(); } catch (e) { console.error('[telemetria] ação pós-ingestão', e); } }

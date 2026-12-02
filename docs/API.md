@@ -278,6 +278,11 @@ Ingestão de telemetria: `POST /api/connect/ingest` com cabeçalhos `x-onoobi-de
 
 | Método | Rota | Acesso |
 |---|---|---|
+| GET | `/api/farms/:orgId/producao` | usuário |
+| GET | `/api/orgs/:id/equipe` | usuário |
+| POST | `/api/orgs/:id/equipe` | usuário |
+| PUT | `/api/orgs/:id/equipe/:userId` | usuário |
+| DELETE | `/api/orgs/:id/equipe/:userId` | usuário |
 | GET | `/api/farms/:orgId/agronomia` | usuário |
 | GET | `/api/properties/:id/ficha` | usuário |
 | GET | `/api/imoveis` | usuário |
@@ -352,3 +357,69 @@ Ingestão de telemetria: `POST /api/connect/ingest` com cabeçalhos `x-onoobi-de
 | GET | `/api/broadcast/:id` | usuário |
 | POST | `/api/broadcast/:id/ouvir` | usuário |
 | GET | `/api/pub/equipe` | usuário |
+
+
+## Rastreador, central de frota, risco, tacógrafo e central de setores (v0.7)
+
+| Método | Rota | Acesso |
+|---|---|---|
+| GET | `/api/rastreador` | usuário |
+| POST | `/api/rastreador/macro` | usuário |
+| GET | `/api/rastreador/mensagens` | usuário |
+| POST | `/api/rastreador/mensagens` | usuário |
+| POST | `/api/rastreador/mensagens/:id/lida` | usuário |
+| POST | `/api/rastreador/mensagens/:id/confirmar` | usuário |
+| POST | `/api/rastreador/checklist` | usuário |
+| POST | `/api/rastreador/rota` | usuário |
+| GET | `/api/rastreador/tacografo` | usuário |
+| GET | `/api/rastreador/desempenho` | usuário |
+| GET | `/api/frota/escopo` | usuário |
+| GET | `/api/frota/resumo` | usuário |
+| GET | `/api/frota/veiculos` | usuário |
+| GET | `/api/frota/veiculos/:userId` | usuário |
+| GET | `/api/frota/mapa` | usuário |
+| GET | `/api/frota/mensagens` | usuário |
+| GET | `/api/frota/mensagens/:userId` | usuário |
+| POST | `/api/frota/mensagens` | usuário |
+| GET | `/api/frota/macros` | usuário |
+| POST | `/api/frota/macros` | usuário |
+| PUT | `/api/frota/macros/:id` | usuário |
+| GET | `/api/frota/macro-eventos` | usuário |
+| POST | `/api/frota/macro-eventos/:id/responder` | usuário |
+| GET | `/api/frota/bloqueios` | usuário |
+| POST | `/api/frota/bloqueios` | usuário |
+| POST | `/api/frota/bloqueios/:id/liberar` | usuário |
+| GET | `/api/frota/planos` | usuário |
+| POST | `/api/frota/planos/:id/decidir` | usuário |
+| PUT | `/api/frota/planos/carga/:loadId` | usuário |
+| POST | `/api/frota/planos/carga/:loadId/gerar` | usuário |
+| GET | `/api/frota/cercas` | usuário |
+| POST | `/api/frota/cercas` | usuário |
+| DELETE | `/api/frota/cercas/:id` | usuário |
+| GET | `/api/frota/lugares` | usuário |
+| POST | `/api/frota/lugares` | usuário |
+| GET | `/api/frota/conveniados` | usuário |
+| POST | `/api/frota/conveniados` | usuário |
+| PUT | `/api/frota/conveniados/:id` | usuário |
+| POST | `/api/frota/conveniados/:id/rede` | usuário |
+| GET | `/api/frota/config` | usuário |
+| PUT | `/api/frota/config` | usuário |
+| PUT | `/api/frota/regras` | usuário |
+| GET | `/api/frota/cartoes` | usuário |
+| POST | `/api/frota/cartoes` | usuário |
+| PUT | `/api/frota/cartoes/:id` | usuário |
+| GET | `/api/frota/transacoes` | usuário |
+| POST | `/api/frota/despesas` | usuário |
+| GET | `/api/frota/transacoes/:id/comprovante` | usuário |
+| GET | `/api/frota/checklists` | usuário |
+| POST | `/api/frota/checklists/:id/revisar` | usuário |
+| GET | `/api/frota/tacografo` | usuário |
+| GET | `/api/tacografo/pdf` | usuário |
+| GET | `/api/frota/risco` | usuário |
+| POST | `/api/frota/risco/:id/resolver` | usuário |
+| GET | `/api/frota/desempenho` | usuário |
+| POST | `/api/frota/desempenho/fechar` | usuário |
+| GET | `/api/admin/setor` | admin |
+| POST | `/api/admin/setor` | admin |
+| DELETE | `/api/admin/setor` | admin |
+| GET | `/api/admin/intervencoes` | admin |

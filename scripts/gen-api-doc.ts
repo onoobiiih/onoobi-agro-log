@@ -15,6 +15,7 @@ import { registerStaff } from '../server/src/routes/staff';
 import { registerProdutor } from '../server/src/routes/produtor';
 import { registerAgro } from '../server/src/routes/agro';
 import { registerPublicidade } from '../server/src/routes/publicidade';
+import { registerFrota } from '../server/src/routes/frota';
 
 const ACCESS: Record<string, string> = { public: 'pública', user: 'usuário', admin: 'admin' };
 const sections: [string, (r: Router) => void][] = [
@@ -27,6 +28,7 @@ const sections: [string, (r: Router) => void][] = [
   ['Produtor Rural e arquivos dos anúncios (v0.4)', registerProdutor],
   ['Agronegócio: monitoramento agronômico, imóveis rurais e arrendamento (v0.5)', registerAgro],
   ['MEDIA & ADVERTISING CENTER e ONOOBI BROADCAST (v0.6)', registerPublicidade],
+  ['Rastreador, central de frota, risco, tacógrafo e central de setores (v0.7)', registerFrota],
 ];
 let out = `# API REST
 

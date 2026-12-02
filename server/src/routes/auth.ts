@@ -22,7 +22,21 @@ export async function mePayload(userId: string) {
       FROM vehicles v
      WHERE v.status <> 'vendido' AND (v.owner_user_id = ${userId} OR v.assigned_driver_id = ${userId}
         OR (v.assigned_driver_id IS NULL AND v.owner_org_id IN (SELECT org_id FROM memberships WHERE user_id = ${userId} AND role = 'motorista')))`;
-  return { ...u, balance_cents: num(u.balance_cents), organizations: orgs, vehicles, ...(await meCargo(userId)) };
+  // administrador operando num setor (central de setores): a empresa escolhida entra na lista como se ele fosse o proprietário
+  let setor: any = null;
+  if (u?.is_admin) {
+    const [s] = await sql`SELECT s.org_id, s.painel, s.motivo, s.since, o.name AS org_name, o.type AS org_type FROM admin_sector s
+                           LEFT JOIN organizations o ON o.id = s.org_id WHERE s.user_id = ${userId}`;
+    if (s) {
+      setor = s;
+      if (s.org_id && !orgs.some((o: any) => o.id === s.org_id)) {
+        const [o] = await sql`SELECT o.id, o.name, o.type, o.is_npc, o.is_demo, 'proprietario' AS role, 0::float8 AS commission_pct, c.name AS city, c.uf, o.parent_id
+                                FROM organizations o LEFT JOIN cities c ON c.id = o.city_id WHERE o.id = ${s.org_id}`;
+        if (o) orgs.unshift({ ...o, admin_setor: true });
+      }
+    }
+  }
+  return { ...u, balance_cents: num(u.balance_cents), organizations: orgs, vehicles, setor, ...(await meCargo(userId)) };
 }
 
 /** Caminhão virtual cedido a quem se cadastra (sem ele o motorista novo não consegue aceitar fretes). */

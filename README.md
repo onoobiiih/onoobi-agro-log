@@ -8,6 +8,8 @@ Cooperativas, fazendas, transportadoras, indústrias e motoristas participam de 
 
 > **Publicar para a sua equipe, grátis:** veja [Publicar grátis (Render)](#publicar-grátis-render) — um clique cria o site e o banco; depois, se quiser o site sempre no ar, troca-se o plano (≈ US$ 13/mês).
 >
+> **v0.7 — INTERFACE, TELEMETRIA E GERENCIAMENTO LOGÍSTICO** — visual novo verde-claro e branco, pensado para o celular (categorias recolhíveis, confirmações do próprio app, transições); **Rastreador** com cara de terminal de cabine (macros, mensagens com confirmação de leitura, SOS, viagem, checklist, cartão e jornada); **central de frota e rastreamento** com mapa no sistema de coordenadas do jogo, central de risco, bloqueio operacional seguro, plano de viagem e cercas, rede conveniada, cartão de abastecimento, tacógrafo com disco e PDF, pontuação dos motoristas; e **central de setores** para o administrador operar qualquer setor com auditoria (veja [docs/LOGISTICA_RASTREAMENTO.md](docs/LOGISTICA_RASTREAMENTO.md)).
+>
 > **v0.6 — MEDIA & ADVERTISING CENTER + ONOOBI BROADCAST** — Central de Publicidade e Comunicação: campanhas em tela cheia, janela, vídeo, banners, carrossel e página inicial, com agenda, público, narração gravada no app, botões, QR Code, promoções, comunicados com confirmação de leitura, patrocinadores, contratos, notificações push, relatórios em CSV/PDF e a rádio institucional **ONOOBI Broadcast** (veja [docs/MEDIA_ADVERTISING.md](docs/MEDIA_ADVERTISING.md)).
 >
 > **v0.5 — AGRIBUSINESS EXPANSION** — fazenda em **2,5D animada** (máquinas trabalhando, clima, dia/noite, silos e caminhões reais), **pragas, doenças e daninhas com nome** com mapa de focos e assistente agronômico, **mercado imobiliário rural** (vender, comprar, arrendar, vender ao banco) e ficha da propriedade (veja [docs/EXPANSAO_AGRONEGOCIO.md](docs/EXPANSAO_AGRONEGOCIO.md)).
@@ -22,8 +24,8 @@ Cooperativas, fazendas, transportadoras, indústrias e motoristas participam de 
 
 | Parte | Tecnologia | Situação |
 |---|---|---|
-| Banco de dados | PostgreSQL 14+ (12 migrations) | ✅ Regras críticas no próprio banco: escrituração ONC por partidas dobradas, estoque, silos, fretes |
-| Servidor | Bun + TypeScript, sem dependências externas | ✅ 177 rotas REST, WebSocket, autenticação, permissões por organização, auditoria, processamento contínuo |
+| Banco de dados | PostgreSQL 14+ (15 migrations, com cópia de segurança automática antes de cada migração) | ✅ Regras críticas no próprio banco: escrituração ONC por partidas dobradas, estoque, silos, fretes |
+| Servidor | Bun + TypeScript, sem dependências externas | ✅ 313 rotas REST, WebSocket, autenticação, permissões por organização, auditoria, processamento contínuo |
 | App (Android, iOS e web administrativo) | PWA em React 19 | ✅ Instalável no celular; painéis de cooperativa, produtor, transportadora, motorista e administração |
 | Plugin do jogo | C++17 sobre o SCS Telemetry SDK oficial | ✅ Compilado e testado com um “jogo falso” que chama as mesmas funções do ETS2 |
 | ONOOBI CONNECT (Windows) | Bun/TypeScript → `.exe` | ✅ Pareamento por código, envio assinado (HMAC), fila offline |
@@ -32,6 +34,16 @@ Cooperativas, fazendas, transportadoras, indústrias e motoristas participam de 
 ### Primeira versão funcional (seção 33 do documento)
 
 ✅ Login · ✅ Painel administrativo · ✅ Painel da cooperativa · ✅ Painel da fazenda · ✅ Painel da transportadora · ✅ Painel do motorista · ✅ Central de fretes · ✅ Silos (gráficos animados, secagem, limpeza, classificação, aeração, deterioração) · ✅ Estoque · ✅ Carteira ONOOBI COINS e ONOOBI BANK · ✅ Mercado agrícola (preços virtuais + cotações cadastradas/importadas com fonte) · ✅ Mapa de talhões (desenho e edição) · ✅ Loja de máquinas (compra, financiamento, aluguel, frete de equipamento) · ✅ Operações agrícolas animadas pelo progresso real · ✅ Integração meteorológica (Open-Meteo real quando o tempo é real; simulada e rotulada quando acelerado) · ✅ Telemetria inicial (plugin + CONNECT + validação de entregas) · ✅ Produção industrial · ✅ Notificações (tempo real, sistema do aparelho e Discord por webhook)
+
+## Novidades da v0.7 — Interface, telemetria e gerenciamento logístico
+
+![Rastreador de cabine, macros, central de frota e fazenda por categorias](docs/img/v07-rastreamento.png)
+
+- ✅ **Visual novo** (verde-claro, pastel, branco e cinza-claro; verde escuro só nos destaques), feito para o celular: no telefone cada cartão vira uma **categoria que abre ao toque**; a fazenda abre por Plantação, Produção, Estoque, Financeiro, Máquinas e Funcionários; confirmações e avisos agora são janelas do próprio app.
+- ✅ **Rastreador** (motorista): terminal com moldura, LEDs, relógio, placa, teclas F1–F4, setas, teclado numérico e **SOS de 2 segundos**; 22 macros numeradas que gravam hora, posição da telemetria, caminhão e viagem; mensagens com a central (respostas rápidas, áudio, prioridade, recebida/lida/confirmada); mensagem importante trava a operação até a confirmação.
+- ✅ **Central de frota e rastreamento** (transportadora; Operador de Rastreamento e Gerente de Logística veem todas): situação de cada veículo, mapa nas coordenadas do ETS2, trajeto, paradas, ocorrências por nível com ações automáticas, **bloqueio operacional** aplicado só com o caminhão parado, plano de viagem e cercas, **rede conveniada**, **cartão virtual** com limites e comprovantes em ONC, checklist com aprovação, **tacógrafo** (disco de 24 h, gráfico digital, infrações, PDF) e **pontuação 0–100** com bônus.
+- ✅ **Central de setores** (administrador): opera como produtor, transportadora, motorista autônomo, cooperativa, indústria, armazém, loja, concessionária, Gerente de Logística ou Operador de Rastreamento sem outro login; cada intervenção fica auditada com data, hora, responsável e motivo.
+- ℹ️ O SDK do ETS2 só **lê** o jogo: bloqueio, recusa de abastecimento e restrições valem **dentro do app** (as alternativas para cada limite estão em [docs/LOGISTICA_RASTREAMENTO.md](docs/LOGISTICA_RASTREAMENTO.md)).
 
 ## Novidades da v0.6 — Media & Advertising Center
 
@@ -152,7 +164,7 @@ Ao aceitar no jogo um trabalho compatível com o frete reservado, o caminhão en
 
 ```bash
 ./database/tests/run.sh                 # regras do banco: dinheiro, silos, fretes (SQL)
-cd server && bun test --isolate        # cálculos (30) + GPS/documentos (9) + API com Postgres real (21) + v0.3: cargos, bipes, vídeo, ajuda (11) + v0.4: produtor, arquivos (6) + v0.5: pragas, assistente, imóveis, arrendamento (12) + v0.6: publicidade, push, Broadcast (21)
+cd server && bun test --isolate        # cálculos (30) + GPS/documentos (9) + API com Postgres real (21) + v0.3: cargos, bipes, vídeo, ajuda (11) + v0.4: produtor, arquivos (6) + v0.5: pragas, assistente, imóveis, arrendamento (12) + v0.6: publicidade, push, Broadcast (21) + v0.7: rastreamento, frota, risco, tacógrafo, setores (21)
 SCS_SDK_INCLUDE=/caminho/scs_sdk/include ./scripts/e2e-telemetria.sh   # jogo falso → plugin → CONNECT → fila → nota → descarga → pagamento
 ./scripts/smoke-render.sh               # simula o primeiro início no Render: banco vazio, produção, admin, mundo base, cadastro
 ```

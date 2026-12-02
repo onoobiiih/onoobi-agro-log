@@ -5,6 +5,7 @@ import { PiCursorClick, PiDownloadSimple, PiEye, PiFilePdf, PiPlayCircle, PiTime
 import { SEGMENTOS } from '../../../shared/campaign';
 import { API_BASE, fmt, getToken, useApi } from '../lib';
 import { Card, Empty, Loading, Stat } from '../ui';
+import { notice } from '../confirm';
 
 const CAT: Record<string, string> = { ...SEGMENTOS, administracao: 'Administração', outros: 'Outros' };
 const DOW = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -12,7 +13,7 @@ const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 
 async function download(path: string, name: string) {
   const r = await fetch(API_BASE + path, { headers: { authorization: `Bearer ${getToken()}` } });
-  if (!r.ok) { alert('Não foi possível gerar o arquivo.'); return; }
+  if (!r.ok) { notice('Não foi possível gerar o arquivo.'); return; }
   const url = URL.createObjectURL(await r.blob());
   const a = document.createElement('a');
   a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();

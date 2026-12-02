@@ -6,6 +6,7 @@ import { api, API_BASE, fmt, getToken, useAction, useApi } from '../lib';
 import { canRecord, mediaSrc, recorderMime } from '../media';
 import { Alert, Badge, Card, Empty, Field, Loading, Modal } from '../ui';
 import { MediaPicker, MediaThumb } from './publib';
+import { askConfirm } from '../confirm';
 
 /** Escolha simples de público (todos ou segmentos). */
 export function AudiencePicker({ value, onChange }: { value: any; onChange: (v: any) => void }) {
@@ -51,7 +52,7 @@ export function SponsorsAdmin() {
             <button className="btn ghost sm" onClick={() => setEdit({ ...SP_EMPTY, ...s.ids, id: s.id, name: s.name, tier: s.tier, description: s.description ?? '', video_url: s.ids.video_url ?? '', instagram: s.ids.instagram_raw ?? '',
               whatsapp: s.ids.whatsapp_raw ?? '', site: s.site ?? '', cupom: s.cupom ?? '', cupom_texto: s.cupom_texto ?? '', starts_on: s.starts_on?.slice(0, 10) ?? '', ends_on: s.ends_on?.slice(0, 10) ?? '', active: s.active,
               marca_autorizada: s.ids.marca_autorizada, _media: { logo: s.logo, banner: s.banner, video: s.video, catalog: s.catalogo, gallery: s.galeria } })}><PiPencilSimple /> Editar</button>
-            <button className="btn ghost sm" disabled={busy} onClick={() => confirm(`Excluir ${s.name}?`) && run(() => api(`/api/pub/sponsors/${s.id}`, { method: 'DELETE' }), 'Excluído').then(reload)} aria-label="Excluir"><PiTrash /></button>
+            <button className="btn ghost sm" disabled={busy} onClick={async () => await askConfirm(`Excluir ${s.name}?`) && run(() => api(`/api/pub/sponsors/${s.id}`, { method: 'DELETE' }), 'Excluído').then(reload)} aria-label="Excluir"><PiTrash /></button>
           </div>
         </Card>
       ))}
@@ -159,7 +160,7 @@ export function ContractsAdmin() {
               <td className="row" style={{ gap: 4 }}>
                 {k.contract_pdf_id && <a className="icon-btn" href={mediaSrc(`/media/${k.contract_pdf_id}`)} target="_blank" rel="noopener" aria-label="Contrato PDF"><PiFilePdf /></a>}
                 <button className="icon-btn" onClick={() => setEdit({ ...K_EMPTY, ...k, value: k.value_cents / 100, sponsor_id: k.sponsor_id ?? '', starts_on: k.starts_on?.slice(0, 10) ?? '', ends_on: k.ends_on?.slice(0, 10) ?? '', renew_on: k.renew_on?.slice(0, 10) ?? '' })} aria-label="Editar"><PiPencilSimple /></button>
-                <button className="icon-btn" disabled={busy} onClick={() => confirm('Excluir este contrato?') && run(() => api(`/api/pub/contracts/${k.id}`, { method: 'DELETE' }), 'Excluído').then(reload)} aria-label="Excluir"><PiTrash /></button>
+                <button className="icon-btn" disabled={busy} onClick={async () => await askConfirm('Excluir este contrato?') && run(() => api(`/api/pub/contracts/${k.id}`, { method: 'DELETE' }), 'Excluído').then(reload)} aria-label="Excluir"><PiTrash /></button>
               </td>
             </tr>
           ))}
@@ -259,7 +260,7 @@ export function BroadcastAdmin() {
               {!b.live && b.status === 'rascunho' && <button className="btn sm" disabled={busy} onClick={() => run(() => api<any>(`/api/pub/broadcasts/${b.id}/publicar`, { body: {} }), (r: any) => (r.status === 'agendado' ? 'Agendado' : 'Publicado')).then(reload)}><PiPaperPlaneTilt /> Publicar</button>}
               {!b.live && <button className="btn ghost sm" onClick={() => setEdit({ ...BC_EMPTY, ...b, publish_at: b.publish_at ? b.publish_at.slice(0, 16) : '', description: b.description ?? '' })}><PiPencilSimple /></button>}
               {b.status === 'publicado' && <button className="btn ghost sm" disabled={busy} onClick={() => run(() => api(`/api/pub/broadcasts/${b.id}/arquivar`, { body: {} }), 'Arquivado').then(reload)}>Arquivar</button>}
-              <button className="btn ghost sm" disabled={busy} onClick={() => confirm('Excluir esta mensagem?') && run(() => api(`/api/pub/broadcasts/${b.id}`, { method: 'DELETE' }), 'Excluída').then(reload)} aria-label="Excluir"><PiTrash /></button>
+              <button className="btn ghost sm" disabled={busy} onClick={async () => await askConfirm('Excluir esta mensagem?') && run(() => api(`/api/pub/broadcasts/${b.id}`, { method: 'DELETE' }), 'Excluída').then(reload)} aria-label="Excluir"><PiTrash /></button>
             </div>
           </div>
         </Card>
