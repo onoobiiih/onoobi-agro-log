@@ -19,9 +19,9 @@ export interface AuthUser {
 // ---------------------------------------------------------------------------
 // Cargos: cada cargo abre um painel, e cada painel libera permissões no servidor.
 // ---------------------------------------------------------------------------
-export type Painel = 'motorista' | 'produtor' | 'patio' | 'despacho' | 'moderacao' | 'gerencia' | 'administracao';
-export type Cap = 'patio' | 'fretes' | 'moderar' | 'documentos' | 'equipe' | 'fazenda';
-export const PAINEIS: Painel[] = ['motorista', 'produtor', 'patio', 'despacho', 'moderacao', 'gerencia', 'administracao'];
+export type Painel = 'motorista' | 'produtor' | 'patio' | 'despacho' | 'moderacao' | 'gerencia' | 'marketing' | 'administracao';
+export type Cap = 'patio' | 'fretes' | 'moderar' | 'documentos' | 'equipe' | 'fazenda' | 'publicidade';
+export const PAINEIS: Painel[] = ['motorista', 'produtor', 'patio', 'despacho', 'moderacao', 'gerencia', 'marketing', 'administracao'];
 export const PAINEL_CAPS: Record<Painel, Cap[]> = {
   motorista: [],
   produtor: ['fazenda'],
@@ -29,7 +29,8 @@ export const PAINEL_CAPS: Record<Painel, Cap[]> = {
   despacho: ['patio', 'fretes'],
   moderacao: ['moderar'],
   gerencia: ['patio', 'fretes', 'moderar', 'documentos', 'equipe'],
-  administracao: ['patio', 'fretes', 'moderar', 'documentos', 'equipe', 'fazenda'],
+  marketing: ['publicidade'],
+  administracao: ['patio', 'fretes', 'moderar', 'documentos', 'equipe', 'fazenda', 'publicidade'],
 };
 export function caps(u: Pick<AuthUser, 'is_admin' | 'painel'> | undefined): Cap[] {
   if (!u) return [];
@@ -76,6 +77,7 @@ export function issueToken(u: AuthUser): string {
 }
 
 /** Lê o token (cabeçalho Authorization ou ?token= para WebSocket) e confere o usuário no banco. */
+const seenAt = new Map<string, number>();
 export async function authenticate(token: string | null): Promise<AuthUser | null> {
   if (!token) return null;
   const payload = verifyJwt(token);
@@ -83,6 +85,12 @@ export async function authenticate(token: string | null): Promise<AuthUser | nul
   const [u] = await sql`SELECT u.id, u.name, u.email, u.is_admin, u.status, u.token_version, u.cargo, c.painel, c.nivel
                           FROM users u LEFT JOIN cargos c ON c.code = u.cargo WHERE u.id = ${payload.sub}`;
   if (!u || u.status !== 'ativo' || u.token_version !== payload.tv) return null;
+  // última atividade (segmentação de público: usuários ativos/inativos) — no máximo uma gravação a cada 5 min
+  const last = seenAt.get(u.id) ?? 0;
+  if (Date.now() - last > 5 * 60_000) {
+    seenAt.set(u.id, Date.now());
+    sql`UPDATE users SET last_seen_at = now() WHERE id = ${u.id}`.catch(() => {});
+  }
   return u as AuthUser;
 }
 

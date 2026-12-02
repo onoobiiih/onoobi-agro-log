@@ -14,6 +14,7 @@ import { publicContact, registerStaff } from './routes/staff';
 import { registerProdutor, serveMedia } from './routes/produtor';
 import { registerFarms } from './routes/farms';
 import { registerAgro } from './routes/agro';
+import { registerPublicidade } from './routes/publicidade';
 import { registerFinance } from './routes/finance';
 import { setting } from './settings';
 import { registerFleet } from './routes/fleet';
@@ -49,6 +50,7 @@ export function buildRouter() {
   registerStaff(r);
   registerProdutor(r);
   registerAgro(r);
+  registerPublicidade(r);
   return r;
 }
 

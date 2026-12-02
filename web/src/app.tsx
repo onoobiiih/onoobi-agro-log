@@ -1,8 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
-  PiBank, PiBarn, PiBell, PiBuildings, PiChartLineUp, PiCloudSun, PiFactory, PiGauge, PiGear, PiList, PiMoon, PiPackage,
-  PiSignOut, PiSteeringWheel, PiStorefront, PiSun, PiTractor, PiTruck, PiWarehouse, PiShoppingCart, PiMapTrifold, PiDotsThreeOutline,
-  PiCompass, PiFileText, PiChatsCircle, PiRadio, PiSpeakerHigh, PiUserCircle, PiQuestion, PiIdentificationBadge, PiBug } from 'react-icons/pi';
+  PiBank, PiBarn, PiBell, PiBuildings, PiChartLineUp, PiCloudSun, PiFactory, PiGauge, PiGear, PiList, PiMoon, PiPackage, PiSignOut, PiSteeringWheel, PiStorefront, PiSun, PiTractor, PiTruck, PiWarehouse, PiShoppingCart, PiMapTrifold, PiDotsThreeOutline, PiCompass, PiFileText, PiChatsCircle, PiRadio, PiSpeakerHigh, PiUserCircle, PiQuestion, PiIdentificationBadge, PiBug, PiSparkle, PiBroadcast, PiHandshake, PiMegaphone,
+} from 'react-icons/pi';
 import { DEMO, go, setToken, useApp, useRoute, type Org } from './lib';
 import { Logo } from './ui';
 import { LoginPage } from './pages/login';
@@ -26,11 +25,14 @@ import { AccountPage } from './pages/account';
 import { HelpPage } from './pages/help';
 import { CargoChip, CargoHome } from './pages/staff';
 import { CargoCelebration, Tutorial, VideoAd } from './overlays';
+import { AdHost, useHomeAds } from './adhost';
+import { PubCenterPage } from './pages/pubcenter';
+import { BroadcastPage, HomeAds, NovidadesPage, PatrocinadoresPage } from './pages/novidades';
 import { radio, useRadio } from './radio';
 import { speak } from './voice';
 import { YARD_LINES } from './yard';
 
-interface NavItem { to: string; label: string; icon: ReactNode; section: string; show: (o: Org | null, isAdmin: boolean, isDriver: boolean, staff: boolean) => boolean }
+interface NavItem { to: string; label: string; icon: ReactNode; section: string; show: (o: Org | null, isAdmin: boolean, isDriver: boolean, staff: boolean, caps: string[]) => boolean }
 const is = (...types: string[]) => (o: Org | null) => !!o && types.includes(o.type);
 const NAV: NavItem[] = [
   { to: '/', label: 'Painel geral', icon: <PiGauge />, section: 'Geral', show: (_o, _a, _d, st) => !st },
@@ -41,6 +43,9 @@ const NAV: NavItem[] = [
   { to: '/gps', label: 'GPS e copiloto', icon: <PiCompass />, section: 'Geral', show: (_o, _a, d) => d },
   { to: '/documentos', label: 'Documentos', icon: <PiFileText />, section: 'Geral', show: () => true },
   { to: '/comunicacao', label: 'Chat e rádio PX', icon: <PiChatsCircle />, section: 'Geral', show: () => true },
+  { to: '/novidades', label: 'Novidades e ofertas', icon: <PiSparkle />, section: 'Geral', show: () => true },
+  { to: '/broadcast', label: 'ONOOBI Broadcast', icon: <PiBroadcast />, section: 'Geral', show: () => true },
+  { to: '/patrocinadores', label: 'Patrocinadores', icon: <PiHandshake />, section: 'Geral', show: () => true },
   { to: '/fazenda', label: 'Fazenda e talhões', icon: <PiTractor />, section: 'Produção', show: is('fazenda') },
   { to: '/garagem', label: 'Garagem agrícola', icon: <PiBarn />, section: 'Produção', show: is('fazenda', 'cooperativa') },
   { to: '/loja', label: 'Concessionária', icon: <PiStorefront />, section: 'Produção', show: is('fazenda', 'cooperativa') },
@@ -54,15 +59,21 @@ const NAV: NavItem[] = [
   { to: '/carteira', label: 'Carteira ONC e banco', icon: <PiBank />, section: 'Finanças', show: () => true },
   { to: '/mercado', label: 'Mercado agrícola', icon: <PiChartLineUp />, section: 'Finanças', show: () => true },
   { to: '/clima', label: 'Clima', icon: <PiCloudSun />, section: 'Finanças', show: is('fazenda', 'cooperativa') },
+  { to: '/publicidade', label: 'Central de Publicidade', icon: <PiMegaphone />, section: 'Sistema', show: (_o, a, _d, _s, caps) => a || caps.includes('publicidade') },
   { to: '/admin', label: 'Administração', icon: <PiGear />, section: 'Sistema', show: (_o, a) => a },
   { to: '/conta', label: 'Minha conta', icon: <PiUserCircle />, section: 'Sistema', show: () => true },
   { to: '/ajuda', label: 'Como usar e ajuda', icon: <PiQuestion />, section: 'Sistema', show: () => true },
 ];
 
+function HomeAdsSlot() {
+  const items = useHomeAds();
+  return items.length ? <div style={{ marginBottom: 14 }}><HomeAds items={items} /></div> : null;
+}
+
 function Router() {
   const { parts } = useRoute();
   const [a, b, c] = parts;
-  if (!a) return <CargoHome />;
+  if (!a) return <><HomeAdsSlot /><CargoHome /></>;
   switch (a) {
     case 'fretes': return b === 'novo' ? <NewFreightPage /> : b ? <FreightDetailPage id={b} /> : <FreightsPage />;
     case 'motorista': return <DriverPage />;
@@ -87,6 +98,10 @@ function Router() {
     case 'conta': return <AccountPage />;
     case 'ajuda': return <HelpPage />;
     case 'geral': return <DashboardPage />;
+    case 'publicidade': return <PubCenterPage tab={b ?? ''} sub={c} />;
+    case 'novidades': return <NovidadesPage id={b} />;
+    case 'patrocinadores': return <PatrocinadoresPage />;
+    case 'broadcast': return <BroadcastPage id={b} />;
     default: return <DashboardPage />;
   }
 }
@@ -110,20 +125,24 @@ export function App() {
   const [menu, setMenu] = useState(false);
   useEffect(() => setMenu(false), [path]);
   useEffect(() => {
-    if (!DEMO && 'serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+    if (!DEMO && 'serviceWorker' in navigator && location.protocol !== 'file:') {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+      // toque numa notificação push com o app já aberto: vai para a página certa
+      navigator.serviceWorker.addEventListener('message', (e) => { const u = e.data?.url; if (e.data?.type === 'open' && typeof u === 'string' && u.startsWith('#/')) location.hash = u; });
+    }
   }, []);
   useEffect(() => { radio.setUser(me?.id ?? null); if (me) radio.retune(); }, [me?.id]);
   if (!me) return <LoginPage />;
   const isDriver = me.vehicles.length > 0 || me.organizations.some((o) => o.role === 'motorista') || me.organizations.length === 0;
   const painel = me.cargo?.painel ?? 'motorista';
   const staff = !['motorista', 'administracao'].includes(painel);
-  const items = NAV.filter((n) => n.show(org, me.is_admin, isDriver, staff));
+  const items = NAV.filter((n) => n.show(org, me.is_admin, isDriver, staff, me.caps ?? []));
   const sections = [...new Set(items.map((i) => i.section))];
   const hit = (to: string) => path === to || path.startsWith(to + '/');
   const best = Math.max(0, ...NAV.filter((n) => n.to !== '/' && hit(n.to)).map((n) => n.to.length));
   const active = (to: string) => (to === '/' ? path === '/' : hit(to) && (to.length === best || !NAV.some((n) => n.to === to)));
   const bottom = (painel === 'produtor' ? (org?.type === 'fazenda' ? ['/', '/fazenda', '/silos', '/terras'] : ['/', '/fretes', '/comunicacao', '/ajuda'])
-    : staff ? ['/', '/comunicacao', '/documentos', '/ajuda'] : isDriver && (!org || org.role === 'motorista') ? ['/motorista', '/gps', '/fretes', '/comunicacao'] : org?.type === 'fazenda' ? ['/', '/fazenda', '/fretes', '/carteira']
+    : painel === 'marketing' ? ['/', '/publicidade', '/novidades', '/comunicacao'] : staff ? ['/', '/comunicacao', '/documentos', '/ajuda'] : isDriver && (!org || org.role === 'motorista') ? ['/motorista', '/gps', '/fretes', '/comunicacao'] : org?.type === 'fazenda' ? ['/', '/fazenda', '/fretes', '/carteira']
     : org?.type === 'cooperativa' ? ['/', '/silos', '/fretes', '/carteira'] : org?.type === 'transportadora' ? ['/', '/transportadora', '/fretes', '/carteira']
     : ['/', '/fretes', isDriver ? '/motorista' : '/mercado', '/carteira']).map((to) => items.find((n) => n.to === to) ?? NAV.find((n) => n.to === to)!).filter(Boolean);
   const logout = () => { setToken(null); setMe(null); go('/login'); };
@@ -171,9 +190,10 @@ export function App() {
         <Tutorial />
         <CargoCelebration />
         <VideoAd />
+        <AdHost />
       </div>
       <nav className="bottom-nav" aria-label="Navegação rápida">
-        {bottom.slice(0, 4).map((i) => <a key={i.to} href={`#${i.to}`} className={active(i.to) ? 'active' : ''}>{i.icon}<span>{({ 'Meu painel': 'Painel', 'Como usar e ajuda': 'Ajuda', 'Compra de terras': 'Terras', 'Silos e armazéns': 'Silos' } as Record<string, string>)[i.label] ?? i.label.split(' ')[0]}</span></a>)}
+        {bottom.slice(0, 4).map((i) => <a key={i.to} href={`#${i.to}`} className={active(i.to) ? 'active' : ''}>{i.icon}<span>{({ 'Meu painel': 'Painel', 'Como usar e ajuda': 'Ajuda', 'Compra de terras': 'Terras', 'Silos e armazéns': 'Silos', 'Central de Publicidade': 'Publicidade', 'Novidades e ofertas': 'Novidades' } as Record<string, string>)[i.label] ?? i.label.split(' ')[0]}</span></a>)}
         <a href="#" onClick={(e) => { e.preventDefault(); setMenu(true); }}><PiDotsThreeOutline /><span>Mais</span></a>
       </nav>
     </div>

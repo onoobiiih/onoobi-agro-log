@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { PiBell, PiChartLineUp, PiCloudRain, PiCloudSun, PiThermometer, PiWarning, PiWind } from 'react-icons/pi';
 import { api, fmt, label, useApi, useApp } from '../lib';
 import { Alert, Badge, BarChart, Card, Empty, LineChart, Loading, Sparkline } from '../ui';
+import { openLink } from '../adview';
+import { mediaSrc } from '../media';
+import { PushToggle } from './novidades';
 
 const pctCell = (v: number | null) => <td className="right" style={{ color: v == null ? undefined : v > 0 ? 'var(--verde)' : v < 0 ? 'var(--vermelho)' : undefined }}>{v == null ? '—' : `${v > 0 ? '+' : ''}${fmt.n(v, 2)}%`}</td>;
 
@@ -104,25 +107,27 @@ export function WeatherPage() {
 export function NotificationsPage() {
   const { setUnread } = useApp();
   const { data, reload } = useApi<any[]>('/api/notifications', [], ['notification']);
-  const [perm, setPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported');
   if (!data) return <Loading />;
   return (
     <div className="stack" style={{ gap: 16 }}>
       <div className="page-head"><div><h1><PiBell /> Notificações</h1></div>
         <div className="row">
-          {perm === 'default' && <button className="btn ghost" onClick={async () => setPerm(await Notification.requestPermission())}>Ativar notificações no aparelho</button>}
+          <PushToggle compact />
           <button className="btn" onClick={async () => { await api('/api/notifications/read', { body: {} }); setUnread(0); reload(); }}>Marcar todas como lidas</button>
         </div></div>
       <Card>
         {!data.length ? <Empty text="Nenhuma notificação." /> : data.map((n) => (
           <div key={n.id} className="list-item" style={{ opacity: n.read_at ? 0.65 : 1 }}>
             <Badge k={n.severity}>{n.severity}</Badge>
-            <div style={{ flex: 1 }}><b>{n.title}</b>{n.body && <div className="small muted">{n.body}</div>}<div className="tiny muted">{fmt.dateTime(n.created_at)}{n.org ? ` · ${n.org}` : ''}</div></div>
-            {n.link && <a className="small" href={`#${n.link}`}>abrir</a>}
+            <div style={{ flex: 1 }}><b>{n.title}</b>{n.body && <div className="small muted">{n.body}</div>}
+              {n.data?.imagem && <img src={mediaSrc(n.data.imagem)} alt="" style={{ maxWidth: '100%', maxHeight: 180, borderRadius: 8, marginTop: 6 }} />}
+              <div className="tiny muted">{fmt.dateTime(n.created_at)}{n.org ? ` · ${n.org}` : ''}</div></div>
+            {n.data?.url && n.data?.botao ? <button className="btn sm" onClick={() => openLink(n.data.url)}>{n.data.botao}</button>
+              : n.link && <a className="small" href={`#${n.link}`}>abrir</a>}
           </div>
         ))}
       </Card>
-      <div className="tiny muted">Com o app aberto ou em segundo plano, os alertas aparecem também como notificação do sistema. Push com o app totalmente fechado exige configurar Web Push/FCM (ver documentação).</div>
+      <div className="tiny muted">Com as notificações push ativas neste aparelho, os avisos chegam mesmo com o app fechado (no iPhone, com o app adicionado à Tela de Início).</div>
     </div>
   );
 }

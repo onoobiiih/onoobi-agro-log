@@ -155,6 +155,23 @@ export interface Org { id: string; name: string; type: string; role: string; cit
 export interface Cargo { code: string; name: string; nivel: number; painel: 'motorista' | 'patio' | 'despacho' | 'moderacao' | 'gerencia' | 'administracao'; cor: string; insignia: string; descricao?: string | null }
 export interface Me { id: string; name: string; email: string; is_admin: boolean; is_demo: boolean; balance_cents: number; wallet_id: string; organizations: Org[]; vehicles: any[];
   cargo?: Cargo; caps?: string[]; tutorial_done?: boolean; radio_beep?: any; cargo_news?: (Cargo & { id: number; promovido: boolean }) | null }
+// ---------------------------------------------------------------------------------------------------------------------
+// Momentos seguros para publicidade: janelas, confirmações e operações em andamento seguram os anúncios que cobrem a tela.
+const adHolds = new Set<string>();
+export function holdAds(key: string, on: boolean) {
+  if (on) adHolds.add(key); else adHolds.delete(key);
+  dispatchEvent(new Event('onoobi:holds'));
+}
+export const adsHeld = () => adHolds.size > 0;
+let holdSeq = 0;
+export function useHoldAds(active = true) {
+  useEffect(() => {
+    if (!active) return;
+    const k = `h${++holdSeq}`;
+    holdAds(k, true);
+    return () => holdAds(k, false);
+  }, [active]);
+}
 export const can = (me: Me | null | undefined, cap: string) => !!me && (me.is_admin || (me.caps ?? []).includes(cap));
 interface Toast { id: number; text: string; kind: 'ok' | 'erro' }
 interface AppCtx {
@@ -286,6 +303,8 @@ export function useAction() {
   const [busy, setBusy] = useState(false);
   const run = useCallback(async <T,>(fn: () => Promise<T>, okMsg?: string | ((r: T) => string)): Promise<T | null> => {
     setBusy(true);
+    const hk = `acao${++holdSeq}`;
+    holdAds(hk, true);
     try {
       const r = await fn();
       if (okMsg) toast(typeof okMsg === 'function' ? okMsg(r) : okMsg);
@@ -294,7 +313,7 @@ export function useAction() {
       const err = e as ApiError;
       toast(err.details && Array.isArray(err.details) ? err.details.join(' • ') : err.message, 'erro');
       return null;
-    } finally { setBusy(false); }
+    } finally { setBusy(false); holdAds(hk, false); }
   }, [toast]);
   return { run, busy };
 }

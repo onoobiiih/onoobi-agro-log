@@ -8,10 +8,11 @@ import { Badge, Card, Empty, Loading, Stat, Tabs } from '../ui';
 import { DashboardPage } from './dashboard';
 import { Moderation } from './admin';
 import { ProdutorPanel } from './produtor';
+import { PubCenterPage } from './pubcenter';
 
 export const PAINEL_LABEL: Record<string, string> = {
   motorista: 'Painel do motorista', produtor: 'Painel do produtor rural', patio: 'Painel do pátio', despacho: 'Painel de despacho', moderacao: 'Painel de moderação',
-  gerencia: 'Painel de gerência', administracao: 'Administração completa',
+  gerencia: 'Painel de gerência', marketing: 'Central de Publicidade e Comunicação', administracao: 'Administração completa',
 };
 
 export function CargoChip({ cargo, small }: { cargo?: Cargo | null; small?: boolean }) {
@@ -20,6 +21,7 @@ export function CargoChip({ cargo, small }: { cargo?: Cargo | null; small?: bool
 }
 
 /** O que aparece em "/" depende do cargo. */
+
 export function CargoHome() {
   const { me } = useApp();
   switch (me?.cargo?.painel) {
@@ -28,6 +30,7 @@ export function CargoHome() {
     case 'despacho': return <DespachoPanel />;
     case 'moderacao': return <ModeracaoPanel />;
     case 'gerencia': return <GerenciaPanel />;
+    case 'marketing': return <PubCenterPage />;
     default: return <DashboardPage />;
   }
 }

@@ -118,7 +118,7 @@ export function registerInfo(r: Router) {
   r.get('/api/notifications', 'user', async (ctx) => {
     const unread = ctx.query.get('nao_lidas') === '1';
     return sql`
-      SELECT n.id, n.kind, n.severity, n.title, n.body, n.link, n.created_at, n.read_at, o.name AS org
+      SELECT n.id, n.kind, n.severity, n.title, n.body, n.link, n.data, n.created_at, n.read_at, o.name AS org
         FROM notifications n LEFT JOIN organizations o ON o.id = n.org_id
        WHERE (n.user_id = ${ctx.user!.id} OR n.org_id IN (SELECT org_id FROM memberships WHERE user_id = ${ctx.user!.id}))
          ${unread ? sql`AND n.read_at IS NULL` : sql``}

@@ -263,11 +263,14 @@ Ingestão de telemetria: `POST /api/connect/ingest` com cabeçalhos `x-onoobi-de
 | GET | `/api/produtor/resumo` | usuário |
 | POST | `/api/produtor/fazenda` | usuário |
 | POST | `/api/produtor/silos` | usuário |
-| POST | `/api/admin/media` | admin |
-| PUT | `/api/admin/media/:id/chunks/:idx` | admin |
-| POST | `/api/admin/media/:id/finish` | admin |
-| GET | `/api/admin/media` | admin |
-| DELETE | `/api/admin/media/:id` | admin |
+| POST | `/api/admin/media` | usuário |
+| PUT | `/api/admin/media/:id/chunks/:idx` | usuário |
+| POST | `/api/admin/media/:id/finish` | usuário |
+| GET | `/api/admin/media` | usuário |
+| GET | `/api/admin/media/:id` | usuário |
+| PUT | `/api/admin/media/:id` | usuário |
+| POST | `/api/admin/media/:id/process` | usuário |
+| DELETE | `/api/admin/media/:id` | usuário |
 | POST | `/api/land/refresh` | usuário |
 
 
@@ -285,3 +288,67 @@ Ingestão de telemetria: `POST /api/connect/ingest` com cabeçalhos `x-onoobi-de
 | GET | `/api/arrendamentos` | usuário |
 | POST | `/api/arrendamentos/:id/encerrar` | usuário |
 | POST | `/api/properties/:id/vender-banco` | usuário |
+
+
+## MEDIA & ADVERTISING CENTER e ONOOBI BROADCAST (v0.6)
+
+| Método | Rota | Acesso |
+|---|---|---|
+| GET | `/api/pub/resumo` | usuário |
+| GET | `/api/pub/campaigns` | usuário |
+| GET | `/api/pub/campaigns/:id` | usuário |
+| POST | `/api/pub/campaigns` | usuário |
+| PUT | `/api/pub/campaigns/:id` | usuário |
+| POST | `/api/pub/campaigns/:id/publicar` | usuário |
+| POST | `/api/pub/campaigns/:id/pausar` | usuário |
+| POST | `/api/pub/campaigns/:id/retomar` | usuário |
+| POST | `/api/pub/campaigns/:id/encerrar` | usuário |
+| POST | `/api/pub/campaigns/:id/cancelar` | usuário |
+| DELETE | `/api/pub/campaigns/:id` | usuário |
+| POST | `/api/pub/campaigns/:id/duplicar` | usuário |
+| POST | `/api/pub/campaigns/:id/teste` | usuário |
+| POST | `/api/pub/publico/previa` | usuário |
+| GET | `/api/pub/alvos` | usuário |
+| GET | `/api/pub/campaigns/:id/leitura` | usuário |
+| GET | `/api/pub/campaigns/:id/participantes` | usuário |
+| POST | `/api/pub/campaigns/:id/sortear` | usuário |
+| GET | `/api/pub/metricas` | usuário |
+| GET | `/api/pub/metricas.csv` | usuário |
+| GET | `/api/pub/metricas.pdf` | usuário |
+| GET | `/api/patrocinadores` | usuário |
+| GET | `/api/pub/sponsors` | usuário |
+| POST | `/api/pub/sponsors` | usuário |
+| PUT | `/api/pub/sponsors/:id` | usuário |
+| DELETE | `/api/pub/sponsors/:id` | usuário |
+| PUT | `/api/pub/sponsors-ordem` | usuário |
+| POST | `/api/pub/tiers` | usuário |
+| DELETE | `/api/pub/tiers/:code` | usuário |
+| GET | `/api/pub/contracts` | usuário |
+| POST | `/api/pub/contracts` | usuário |
+| PUT | `/api/pub/contracts/:id` | usuário |
+| DELETE | `/api/pub/contracts/:id` | usuário |
+| GET | `/api/pub/notices` | usuário |
+| POST | `/api/pub/notices` | usuário |
+| GET | `/api/push/chave` | usuário |
+| POST | `/api/push/assinar` | usuário |
+| POST | `/api/push/cancelar` | usuário |
+| POST | `/api/push/teste` | usuário |
+| GET | `/api/ads/fila` | usuário |
+| POST | `/api/ads/:id/evento` | usuário |
+| POST | `/api/ads/:id/confirmar` | usuário |
+| POST | `/api/ads/:id/resgatar` | usuário |
+| GET | `/api/novidades` | usuário |
+| GET | `/api/novidades/:id` | usuário |
+| GET | `/api/pub/broadcasts` | usuário |
+| POST | `/api/pub/broadcasts` | usuário |
+| PUT | `/api/pub/broadcasts/:id` | usuário |
+| POST | `/api/pub/broadcasts/:id/publicar` | usuário |
+| POST | `/api/pub/broadcasts/:id/arquivar` | usuário |
+| DELETE | `/api/pub/broadcasts/:id` | usuário |
+| POST | `/api/pub/broadcasts/ao-vivo` | usuário |
+| PUT | `/api/pub/broadcasts/:id/trecho/:seq` | usuário |
+| POST | `/api/pub/broadcasts/:id/encerrar` | usuário |
+| GET | `/api/broadcast` | usuário |
+| GET | `/api/broadcast/:id` | usuário |
+| POST | `/api/broadcast/:id/ouvir` | usuário |
+| GET | `/api/pub/equipe` | usuário |

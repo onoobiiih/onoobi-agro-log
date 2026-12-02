@@ -2,7 +2,7 @@
 // (sem chave de IA no servidor, a ajuda responde procurando aqui; com a chave, a IA usa este guia como base).
 export interface HelpEntry { id: string; topic: string; q: string; a: string; k: string[]; admin?: boolean }
 
-export const HELP_TOPICS = ['Começando', 'Fretes e pátio', 'GPS e viagem', 'Fazenda (produtor rural)', 'Documentos', 'Rádio PX e chat', 'Conta e saldo', 'Cargos e avisos', 'Administração'];
+export const HELP_TOPICS = ['Começando', 'Fretes e pátio', 'GPS e viagem', 'Fazenda (produtor rural)', 'Documentos', 'Rádio PX e chat', 'Conta e saldo', 'Cargos e avisos', 'Novidades, patrocinadores e Broadcast', 'Administração'];
 
 export const HELP: HelpEntry[] = [
   { id: 'cadastro', topic: 'Começando', q: 'Como faço meu cadastro?',
@@ -118,6 +118,39 @@ export const HELP: HelpEntry[] = [
     a: 'Em Como usar e ajuda há os botões de WhatsApp e Instagram do ONOOBI. A tela de entrada também mostra esses contatos.',
     k: ['suporte', 'contato', 'whatsapp', 'instagram', 'falar com', 'dono', 'admin'] },
 
+  { id: 'novidades', topic: 'Novidades, patrocinadores e Broadcast', q: 'Fechei um anúncio. Onde encontro de novo?',
+    a: 'Menu → Novidades e ofertas. Tudo o que a administração publicou para você fica lá: comunicados, vídeos, catálogos em PDF, cupons, sorteios e recompensas. Dá para assistir de novo, abrir os links e baixar documentos.',
+    k: ['anuncio', 'propaganda', 'publicidade', 'fechei', 'novidades', 'ofertas', 'cupom', 'video', 'comunicado', 'rever'] },
+  { id: 'anuncio_dirigindo', topic: 'Novidades, patrocinadores e Broadcast', q: 'Um anúncio vai aparecer enquanto eu dirijo ou descarrego?',
+    a: 'Não. Os anúncios que cobrem a tela esperam um momento seguro: não aparecem enquanto a telemetria mostra o caminhão andando, durante carga ou descarga, no GPS em uso nem por cima de confirmações. Aparecem um de cada vez, com intervalo entre eles. Comunicados urgentes da administração passam na frente quando for seguro.',
+    k: ['anuncio', 'dirigindo', 'atrapalha', 'tela', 'gps', 'descarga', 'carga', 'seguranca'] },
+  { id: 'confirmar_leitura', topic: 'Novidades, patrocinadores e Broadcast', q: 'O que é "Li e confirmo" nos comunicados?',
+    a: 'Alguns comunicados oficiais pedem confirmação de leitura. Toque em "Li e confirmo" e ele não aparece mais; se fechar sem confirmar, ele volta na próxima vez que abrir o app. A administração vê quem leu e quem confirmou.',
+    k: ['confirmar', 'leitura', 'li e confirmo', 'comunicado', 'urgente'] },
+  { id: 'push', topic: 'Novidades, patrocinadores e Broadcast', q: 'Como recebo notificações com o app fechado?',
+    a: 'Em Novidades e ofertas (ou em Notificações), toque em "Receber notificações mesmo com o app fechado" e permita. No iPhone, primeiro adicione o app à Tela de Início (Compartilhar → Adicionar à Tela de Início) e abra por lá. Para desligar, toque em Desativar no mesmo lugar.',
+    k: ['push', 'notificacao', 'notificações', 'app fechado', 'avisos', 'celular', 'iphone'] },
+  { id: 'cupom_promo', topic: 'Novidades, patrocinadores e Broadcast', q: 'Como uso cupons, recompensas e sorteios?',
+    a: 'Abra a publicação em Novidades e ofertas e toque em "Pegar cupom", "Resgatar recompensa" ou "Quero participar". O código do cupom aparece depois do resgate (toque para copiar). Recompensas são ONOOBI COINS (moeda virtual do jogo) e caem na sua carteira; cada pessoa resgata uma vez. Sorteios têm regulamento e os ganhadores recebem um aviso.',
+    k: ['cupom', 'recompensa', 'sorteio', 'premio', 'codigo', 'onc', 'resgatar', 'participar'] },
+  { id: 'patrocinadores', topic: 'Novidades, patrocinadores e Broadcast', q: 'Onde vejo os patrocinadores?',
+    a: 'Menu → Patrocinadores: site, Instagram, WhatsApp, catálogo, vídeo, cupom e as campanhas de cada parceiro, na ordem definida pela administração.',
+    k: ['patrocinador', 'parceiro', 'parceria', 'apoio', 'empresa'] },
+  { id: 'broadcast', topic: 'Novidades, patrocinadores e Broadcast', q: 'O que é o ONOOBI Broadcast?',
+    a: 'É a rádio institucional: mensagens de voz da administração (comunicados narrados, boletins, eventos, notícias). Menu → ONOOBI Broadcast. Quando houver transmissão ao vivo, chega um aviso e você escolhe ouvir (o som chega com alguns segundos de atraso).',
+    k: ['broadcast', 'radio', 'ao vivo', 'transmissao', 'audio', 'boletim', 'voz'] },
+  { id: 'adm_publicidade', topic: 'Administração', admin: true, q: 'Como crio uma campanha de publicidade?',
+    a: 'Menu → Central de Publicidade → Campanhas → Nova campanha. Escolha como aparece (tela cheia, janela, vídeo, banner, página inicial, carrossel, fixada ou notificação), envie a foto/GIF/vídeo/PDF ou cole o link (YouTube, Instagram, Facebook, TikTok, site), grave a narração se quiser, defina tempo na tela, botões, visual, agenda, frequência e público. Use "Testar na minha tela" para ver exatamente como fica e depois Publicar (agora ou agendado).',
+    k: ['campanha', 'publicidade', 'anuncio', 'criar', 'publicar', 'agenda', 'publico', 'banner', 'tela cheia'] },
+  { id: 'adm_comunicado', topic: 'Administração', admin: true, q: 'Como envio um comunicado oficial com confirmação de leitura?',
+    a: 'Central de Publicidade → Comunicados → Novo comunicado. Escolha a importância (informativo, importante, urgente, manutenção, atualização, evento, econômico, regulamento), marque "Pedir confirmação de leitura" e, se quiser, "Fixar no topo". Depois, na lista, o botão Leitura mostra quem viu e quem confirmou.',
+    k: ['comunicado', 'oficial', 'confirmação', 'leitura', 'urgente', 'fixar'] },
+  { id: 'adm_relatorios', topic: 'Administração', admin: true, q: 'Onde vejo os resultados das campanhas?',
+    a: 'Central de Publicidade → Relatórios: exibições, pessoas alcançadas, cliques, taxa de cliques, tempo médio, vídeos até o fim, links mais acessados, alcance por categoria e por horário. Exporte em CSV ou PDF; filtrando por patrocinador, o PDF vira o relatório para enviar a ele (sem dados pessoais).',
+    k: ['metricas', 'relatorio', 'cliques', 'exibicoes', 'pdf', 'csv', 'patrocinador', 'resultado'] },
+  { id: 'adm_marketing', topic: 'Administração', admin: true, q: 'Posso deixar outra pessoa cuidar da publicidade?',
+    a: 'Sim. Em Administração → Usuários, dê o cargo "Comunicação e Marketing". Essa pessoa passa a ter a Central de Publicidade (campanhas, comunicados, patrocinadores, notificações, Broadcast e relatórios), sem acesso ao resto da administração.',
+    k: ['marketing', 'permissao', 'cargo', 'publicidade', 'autorizar', 'equipe'] },
   { id: 'adm_cargo', topic: 'Administração', admin: true, q: 'Como dou um cargo para alguém?',
     a: 'Administração → Usuários: na linha da pessoa, escolha o cargo na coluna Cargo. Na hora aparece na tela dela "Parabéns, você foi promovido(a)…" (se estiver com o app fechado, aparece quando abrir). Em Administração → Cargos você cria cargos novos, com nome, nível, cor, insígnia e o painel que abrem.',
     k: ['dar cargo', 'promover', 'cargo', 'mudar cargo', 'criar cargo'] },

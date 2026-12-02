@@ -122,6 +122,7 @@ describe('anúncios com imagem e vídeo do celular', () => {
   test('envio em pedaços, entrega com Range (iPhone) e anúncio com o arquivo', async () => {
     const size = 2 * 1024 * 1024 + 12345;
     const bytes = new Uint8Array(size).map((_, i) => (i * 7) % 251);
+    bytes.set([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70], 0); // cabeçalho MP4 ("ftyp"): o servidor confere o conteúdo do arquivo
     expect((await api('/api/admin/media', { body: { kind: 'video', mime: 'video/mp4', size }, as: 'motorista' })).status).toBe(403);
     expect((await api('/api/admin/media', { body: { kind: 'imagem', mime: 'image/bmp', size: 10 }, as: 'admin' })).status).toBe(400);
     expect((await api('/api/admin/media', { body: { kind: 'video', mime: 'video/mp4', size: 500 * 1024 * 1024 }, as: 'admin' })).status).toBe(400);

@@ -283,7 +283,7 @@ export function AdminPage({ tab, sub }: { tab?: string; sub?: string }) {
       {t === 'comunicacao' && <Moderation />}
       {t === 'cargos' && <AdminCargos />}
       {t === 'documentos' && <StaffDocuments />}
-      {t === 'video' && <AdminVideo />}
+      {t === 'video' && <><div className="alert info" style={{ marginBottom: 12 }}><div>Os anúncios agora ficam na <a href="#/publicidade"><b>Central de Publicidade e Comunicação</b></a> (campanhas com agenda, público, narração, botões, métricas e mais). O vídeo-anúncio rápido abaixo continua funcionando.</div></div><AdminVideo /></>}
       {t === 'contato' && <AdminContato />}
     </div>
   );

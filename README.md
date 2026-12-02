@@ -8,6 +8,8 @@ Cooperativas, fazendas, transportadoras, indústrias e motoristas participam de 
 
 > **Publicar para a sua equipe, grátis:** veja [Publicar grátis (Render)](#publicar-grátis-render) — um clique cria o site e o banco; depois, se quiser o site sempre no ar, troca-se o plano (≈ US$ 13/mês).
 >
+> **v0.6 — MEDIA & ADVERTISING CENTER + ONOOBI BROADCAST** — Central de Publicidade e Comunicação: campanhas em tela cheia, janela, vídeo, banners, carrossel e página inicial, com agenda, público, narração gravada no app, botões, QR Code, promoções, comunicados com confirmação de leitura, patrocinadores, contratos, notificações push, relatórios em CSV/PDF e a rádio institucional **ONOOBI Broadcast** (veja [docs/MEDIA_ADVERTISING.md](docs/MEDIA_ADVERTISING.md)).
+>
 > **v0.5 — AGRIBUSINESS EXPANSION** — fazenda em **2,5D animada** (máquinas trabalhando, clima, dia/noite, silos e caminhões reais), **pragas, doenças e daninhas com nome** com mapa de focos e assistente agronômico, **mercado imobiliário rural** (vender, comprar, arrendar, vender ao banco) e ficha da propriedade (veja [docs/EXPANSAO_AGRONEGOCIO.md](docs/EXPANSAO_AGRONEGOCIO.md)).
 >
 > **v0.4** — cargo **Produtor Rural** com fazenda própria (área, silo, capital inicial, construir silos, comprar terras e documentos da fazenda) e anúncios com **imagem** e **vídeo enviado do celular**.
@@ -30,6 +32,19 @@ Cooperativas, fazendas, transportadoras, indústrias e motoristas participam de 
 ### Primeira versão funcional (seção 33 do documento)
 
 ✅ Login · ✅ Painel administrativo · ✅ Painel da cooperativa · ✅ Painel da fazenda · ✅ Painel da transportadora · ✅ Painel do motorista · ✅ Central de fretes · ✅ Silos (gráficos animados, secagem, limpeza, classificação, aeração, deterioração) · ✅ Estoque · ✅ Carteira ONOOBI COINS e ONOOBI BANK · ✅ Mercado agrícola (preços virtuais + cotações cadastradas/importadas com fonte) · ✅ Mapa de talhões (desenho e edição) · ✅ Loja de máquinas (compra, financiamento, aluguel, frete de equipamento) · ✅ Operações agrícolas animadas pelo progresso real · ✅ Integração meteorológica (Open-Meteo real quando o tempo é real; simulada e rotulada quando acelerado) · ✅ Telemetria inicial (plugin + CONNECT + validação de entregas) · ✅ Produção industrial · ✅ Notificações (tempo real, sistema do aparelho e Discord por webhook)
+
+## Novidades da v0.6 — Media & Advertising Center
+
+![Anúncio em tela cheia, editor com pré-visualização, Central de Novidades e banner](docs/img/v06-publicidade.png)
+
+- ✅ **Central de Publicidade e Comunicação** (administração e o novo cargo *Comunicação e Marketing*): campanhas com foto, GIF, vídeo do celular ou do computador, PDF, links do YouTube/Instagram/Facebook/TikTok, texto e voz; 10 formatos de exibição; editor visual com modelos e pré-visualização em celular, tablet e computador; **Testar na minha tela**.
+- ✅ **Agenda, público e fila:** horários, dias, fuso, frequência e limites por pessoa, prioridade, segmentos (produtores, cooperativas, transportadoras, motoristas…), calendário; um anúncio por vez e só em momento seguro (nunca durante direção, carga/descarga ou confirmações).
+- ✅ **Voz e vídeo:** gravação no app com corte, volume e legendas automáticas (quando o navegador oferece), narração sobre imagem ou vídeo (abaixando ou substituindo o som), música autorizada; vídeo completo ou trecho, duração detectada, PDF página a página.
+- ✅ **Comunicados oficiais** com confirmação de leitura e relatório; **promoções** (cupom, código, sorteio com regulamento, recompensa em ONC registrada no razão); **patrocinadores** e **contratos** (valores reais fora do ONC, com aviso de vencimento).
+- ✅ **Notificações** com imagem, link e botão, inclusive **push com o app fechado**; **Central de Novidades e Ofertas** para rever tudo; **relatórios** (exibições, alcance, cliques, conclusão de vídeos, horários) em CSV e PDF para patrocinadores.
+- ✅ **ONOOBI Broadcast:** mensagens de voz agendadas e transmissão ao vivo em trechos curtos.
+
+Detalhes, limites e testes das 21 seções: [docs/MEDIA_ADVERTISING.md](docs/MEDIA_ADVERTISING.md).
 
 ## Novidades da v0.5 — Agribusiness Expansion
 
@@ -137,7 +152,7 @@ Ao aceitar no jogo um trabalho compatível com o frete reservado, o caminhão en
 
 ```bash
 ./database/tests/run.sh                 # regras do banco: dinheiro, silos, fretes (SQL)
-cd server && bun test --isolate        # cálculos (30) + GPS/documentos (9) + API com Postgres real (21) + v0.3: cargos, bipes, vídeo, ajuda (11) + v0.4: produtor, arquivos (6) + v0.5: pragas, assistente, imóveis, arrendamento (12)
+cd server && bun test --isolate        # cálculos (30) + GPS/documentos (9) + API com Postgres real (21) + v0.3: cargos, bipes, vídeo, ajuda (11) + v0.4: produtor, arquivos (6) + v0.5: pragas, assistente, imóveis, arrendamento (12) + v0.6: publicidade, push, Broadcast (21)
 SCS_SDK_INCLUDE=/caminho/scs_sdk/include ./scripts/e2e-telemetria.sh   # jogo falso → plugin → CONNECT → fila → nota → descarga → pagamento
 ./scripts/smoke-render.sh               # simula o primeiro início no Render: banco vazio, produção, admin, mundo base, cadastro
 ```

@@ -1,6 +1,6 @@
 // Service worker: guarda o "casco" do app para abrir rápido e funcionar sem rede.
 // Dados da API NUNCA são guardados em cache (sempre vêm do servidor).
-const CACHE = 'onoobi-shell-v1';
+const CACHE = 'onoobi-shell-v2';
 const SHELL = ['./', 'index.html', 'app.js', 'app.css', 'manifest.webmanifest', 'icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -11,7 +11,8 @@ self.addEventListener('activate', (e) => {
 });
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.pathname.startsWith('/api/') || url.pathname === '/ws') return;
+  // API, tempo real e arquivos de mídia (vídeos grandes, pedidos em trechos) nunca entram no cache
+  if (e.request.method !== 'GET' || url.pathname.startsWith('/api/') || url.pathname === '/ws' || url.pathname.startsWith('/media/') || e.request.headers.has('range')) return;
   // Rede primeiro (versão mais nova), cache como reserva offline
   e.respondWith(
     fetch(e.request).then((res) => {
@@ -22,10 +23,19 @@ self.addEventListener('fetch', (e) => {
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  e.waitUntil(self.clients.matchAll({ type: 'window' }).then((cs) => (cs[0] ? cs[0].focus() : self.clients.openWindow('./#/notificacoes'))));
+  const target = (e.notification.data && e.notification.data.url) || '#/notificacoes';
+  const url = new URL(target.startsWith('#') ? './' + target : target, self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
+    const c = cs.find((x) => x.url.startsWith(self.registration.scope));
+    if (c) { c.focus(); return c.navigate ? c.navigate(url).catch(() => c.postMessage({ type: 'open', url: target })) : c.postMessage({ type: 'open', url: target }); }
+    return self.clients.openWindow(url);
+  }));
 });
-// Web Push (servidor ainda não envia; ver docs/INTEGRACOES.md)
+// Web Push (Central de Publicidade e avisos da administração), cifrado pelo servidor (VAPID + aes128gcm)
 self.addEventListener('push', (e) => {
-  const data = e.data ? e.data.json() : { title: 'ONOOBI AGRO LOG' };
-  e.waitUntil(self.registration.showNotification(data.title, { body: data.body, icon: 'icons/icon-192.png' }));
+  let data = { title: 'ONOOBI AGRO LOG' };
+  try { data = e.data ? e.data.json() : data; } catch { data = { title: 'ONOOBI AGRO LOG', body: e.data ? e.data.text() : '' }; }
+  const opts = { body: data.body || '', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: data.url || '#/novidades' }, tag: data.tag || undefined, renotify: !!data.tag };
+  if (data.image) opts.image = data.image.startsWith('/') ? self.location.origin + data.image : data.image;
+  e.waitUntil(self.registration.showNotification(data.title || 'ONOOBI AGRO LOG', opts));
 });

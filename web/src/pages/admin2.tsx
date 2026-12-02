@@ -14,6 +14,7 @@ const PAINEL_HELP: Record<string, string> = {
   despacho: 'todas as cargas em andamento, fretes abertos e pátio',
   moderacao: 'denúncias do chat, apagar mensagens e silenciar',
   gerencia: 'equipe, documentos de todos, cargas, pátio e moderação',
+  marketing: 'Central de Publicidade: campanhas, comunicados, patrocinadores, notificações, Broadcast e relatórios',
   administracao: 'acesso total de administrador',
 };
 const EMOJIS = ['🚚', '⭐', '🌾', '🏗️', '📋', '🛡️', '💼', '👑', '🚜', '🧭', '🔧', '🏆', '🥇', '🎖️', '📦', '🛢️'];

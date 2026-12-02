@@ -12,6 +12,8 @@ COPY web/ ./web/
 RUN cd web && bun run build
 
 FROM oven/bun:1
+# ffmpeg (duração, capa, corte de áudio, narração e otimização de vídeo) e poppler (páginas de PDF) para a Central de Publicidade
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg poppler-utils && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY database/ ./database/
 COPY shared/ ./shared/

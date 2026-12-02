@@ -1,7 +1,7 @@
 // Componentes de interface reutilizáveis: cartões, indicadores, gráficos SVG e silos animados.
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PiX, PiWarning, PiInfo, PiCheckCircle, PiTray } from 'react-icons/pi';
-import { fmt, label } from './lib';
+import { fmt, label, useHoldAds } from './lib';
 
 export function Logo({ size = 34 }: { size?: number }) {
   return (
@@ -62,10 +62,11 @@ export function Bar({ pct, color = 'var(--verde)' }: { pct: number; color?: stri
   return <div className="progress"><span style={{ width: `${Math.max(0, Math.min(100, pct))}%`, background: color }} /></div>;
 }
 
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  useHoldAds();
   return (
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()} role="dialog" aria-modal="true" aria-label={title}>
-      <div className="modal">
+      <div className={`modal${wide ? ' wide' : ''}`}>
         <div className="row between" style={{ marginBottom: 12 }}><h2 style={{ margin: 0 }}>{title}</h2><button className="icon-btn" onClick={onClose} aria-label="Fechar"><PiX /></button></div>
         {children}
       </div>
